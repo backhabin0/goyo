@@ -12,8 +12,7 @@
     {
       "binding": "DB",
       "database_name": "goyo-feedback",
-      // npx wrangler d1 create goyo-feedback 로 만든 뒤 나온 database_id로 바꿔 주세요.
-      "database_id": "여기에DB아이디"
+      "database_id": "2394071d-a8a4-4b76-990a-57078eb796ba"
     }
   ]
 }
