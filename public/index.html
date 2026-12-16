@@ -152,6 +152,14 @@
       "@type": "Answer",
       "text": "없어요. 시간 제한도 점수 경쟁도 없이 원하는 만큼 머물면 돼요. 연 날리기, 문방구 뽑기, 물수제비, 사진 찍기 같은 작은 놀이만 있어요."
      }
+    },
+    {
+     "@type": "Question",
+     "name": "만들어 줬으면 하는 공간이 있으면 어떻게 하나요?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "첫 화면 아래의 '의견 보내기' 버튼이나 각 공간 설명서 안의 '의견 보내기' 링크로 개발자에게 바로 알려 주세요. 새 공간 제안, 불편한 점, 좋았던 점 무엇이든 좋아요. 답장을 원하면 연락처를 남겨 주세요."
+     }
     }
    ]
   }
@@ -256,6 +264,51 @@ a.era:hover,a.era:focus-visible{transform:translateY(-3px);border-color:rgba(242
 @media (max-width:900px){.era-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:640px){.era-grid,.faq{grid-template-columns:minmax(0,1fr)}}
 </style>
+<style>
+.fb-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:center;border-radius:20px;background:var(--card);border:1px solid var(--line);padding:24px 26px;background-image:radial-gradient(120% 140% at 100% 0%,rgba(242,182,94,.12),transparent 60%)}
+.fb-card h2{font-size:clamp(24px,3vw,30px)}
+.fb-card p{margin:8px 0 0;color:var(--muted)}
+.fb-card .go{margin:0;border:0;font:inherit;font-weight:600;cursor:pointer}
+.fb-card .go:focus-visible{outline:3px solid var(--warm);outline-offset:3px}
+#fbDlg{width:min(560px,calc(100% - 24px));max-height:calc(100dvh - 24px);padding:0;border:1px solid var(--line);border-radius:22px;background:var(--card);color:var(--ink);overflow:auto;overscroll-behavior:contain}
+#fbDlg::backdrop{background:rgba(4,8,16,.72);backdrop-filter:blur(3px)}
+.fb-in{padding:22px 22px 20px;display:grid;gap:16px}
+.fb-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.fb-head h2{font-size:26px}
+.fb-head p{margin:6px 0 0;color:var(--muted);font-size:14px}
+.fb-x{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:22px;line-height:1;cursor:pointer}
+.fb-x:hover,.fb-x:focus-visible{border-color:var(--warm);color:var(--warm)}
+.fb-chips{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.fb-chips legend,.fb-f>span{font-size:14px;font-weight:600;margin-bottom:8px;padding:0}
+.fb-chips label{position:relative}
+.fb-chips input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.fb-chips span{display:inline-flex;align-items:center;min-height:40px;padding:0 15px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.04);font-size:15px}
+.fb-chips input:checked+span{background:var(--warm);border-color:var(--warm);color:#1a1206;font-weight:600}
+.fb-chips input:focus-visible+span{outline:3px solid var(--warm);outline-offset:2px}
+.fb-f{display:grid}
+.fb-f small{font-weight:400;color:var(--muted)}
+.fb-f input,.fb-f textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--deep);border:1px solid var(--line);border-radius:14px;padding:11px 14px}
+.fb-f textarea{min-height:130px;resize:vertical}
+.fb-f input:focus,.fb-f textarea:focus{outline:none;border-color:var(--warm);box-shadow:0 0 0 3px rgba(242,182,94,.18)}
+.fb-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:12px}
+.fb-count{justify-self:end;font-size:13px;color:var(--muted);margin-top:4px}
+.fb-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.fb-err{margin:0;color:#ff9a8a;font-size:14px}
+.fb-send{min-height:50px;border:0;border-radius:999px;background:var(--warm);color:#1a1206;font:inherit;font-weight:600;font-size:16px;cursor:pointer}
+.fb-send:disabled{opacity:.6;cursor:wait}
+.fb-send:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.fb-done{padding:44px 24px 30px;display:grid;gap:12px;justify-items:center;text-align:center}
+.fb-done .moon{width:64px;height:64px}
+.fb-done h2{font-size:26px}
+.fb-done p{margin:0;color:var(--muted)}
+@media (max-width:640px){
+  .fb-card{grid-template-columns:minmax(0,1fr);padding:20px}
+  .fb-card .go{justify-self:stretch;justify-content:center}
+  #fbDlg{width:100%;max-width:none;max-height:92dvh;margin:auto 0 0;border-radius:22px 22px 0 0;border-bottom:0}
+  .fb-in{padding:20px 16px calc(18px + env(safe-area-inset-bottom,0))}
+  .fb-row{grid-template-columns:minmax(0,1fr)}
+}
+</style>
 <main>
   <div class="grid">
     <div class="dest feat" id="d-time">
@@ -324,12 +377,74 @@ a.era:hover,a.era:focus-visible{transform:translateY(-3px);border-color:rgba(242
 <div class="q"><h3>시간여행에는 어떤 시대가 있나요?</h3><p>조선 한양 저잣거리, 개화기 1900년대 전차 거리, 1960년대 달동네 골목, 1970년대 시골 읍내, 1980년대 아파트 놀이터, 1990년대 학교 앞 문방구 거리, 2000년대 낮 단지 앞 문방구와 놀이터, 2000년대 밤 거리 응원의 밤까지 8개 시대가 있어요.</p></div>
 <div class="q"><h3>어떻게 움직이나요?</h3><p>WASD나 방향키로 걷거나, 가고 싶은 바닥을 클릭하거나 눌러서 이동해요. 화면을 드래그하면 주위를 둘러볼 수 있고, 평상·벤치·그네 같은 자리를 누르면 앉아서 쉴 수 있어요.</p></div>
 <div class="q"><h3>시간 제한이나 경쟁이 있나요?</h3><p>없어요. 시간 제한도 점수 경쟁도 없이 원하는 만큼 머물면 돼요. 연 날리기, 문방구 뽑기, 물수제비, 사진 찍기 같은 작은 놀이만 있어요.</p></div>
+<div class="q"><h3>만들어 줬으면 하는 공간이 있으면 어떻게 하나요?</h3><p>첫 화면 아래의 '의견 보내기' 버튼이나 각 공간 설명서 안의 '의견 보내기' 링크로 개발자에게 바로 알려 주세요. 새 공간 제안, 불편한 점, 좋았던 점 무엇이든 좋아요. 답장을 원하면 연락처를 남겨 주세요.</p></div>
 </div>
+  </section>
+  <section class="sec" aria-labelledby="fb-h">
+<div class="fb-card"><div><h2 id="fb-h">고요에 바라는 공간이 있나요?</h2><p>이런 곳에서 쉬고 싶다, 여기가 불편했다, 이게 좋았다. 어떤 이야기든 개발자에게 바로 전해져요.</p></div>
+<button class="go" id="fbOpen" type="button" aria-haspopup="dialog">의견 보내기</button></div>
   </section>
   <div class="foot">
     <span>닉네임과 옷 색은 모든 공간에서 똑같이 이어져요. 어느 공간에서든 왼쪽 위 <b>고요</b>를 누르면 이 화면으로 돌아와요.</span>
   </div>
 </main>
+
+<dialog id="fbDlg" aria-labelledby="fbTitle">
+  <form class="fb-in" id="fbForm" novalidate>
+    <div class="fb-head"><div><h2 id="fbTitle">의견 보내기</h2><p>개발자가 하나하나 직접 읽어요.</p></div><button class="fb-x" type="button" data-close aria-label="닫기">×</button></div>
+    <fieldset class="fb-chips"><legend>어떤 이야기인가요?</legend>
+      <label><input type="radio" name="kind" value="새 공간 제안" checked><span>새 공간 제안</span></label>
+      <label><input type="radio" name="kind" value="불편한 점"><span>불편한 점</span></label>
+      <label><input type="radio" name="kind" value="좋았던 점"><span>좋았던 점</span></label>
+      <label><input type="radio" name="kind" value="기타"><span>기타</span></label>
+    </fieldset>
+    <label class="fb-f"><span>내용</span><textarea name="message" id="fbMsg" required minlength="2" maxlength="1000" placeholder="예) 비 오는 날 창가 카페 공간이 있으면 좋겠어요."></textarea><span class="fb-count" id="fbCount" aria-live="polite">0 / 1000</span></label>
+    <div class="fb-row">
+      <label class="fb-f"><span>닉네임 <small>(선택)</small></span><input name="nickname" maxlength="20" autocomplete="nickname"></label>
+      <label class="fb-f"><span>연락처 <small>(선택, 답장을 원하면)</small></span><input name="contact" maxlength="100" autocomplete="email" placeholder="이메일 등"></label>
+    </div>
+    <div class="fb-hp" aria-hidden="true"><label>웹사이트<input name="website" tabindex="-1" autocomplete="off"></label></div>
+    <p class="fb-err" id="fbErr" role="alert" hidden></p>
+    <button class="fb-send" id="fbSend" type="submit">보내기</button>
+  </form>
+  <div class="fb-done" id="fbDone" hidden>
+    <svg class="moon" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#0c1220" stroke="rgba(241,234,217,.14)"/><circle cx="30" cy="32" r="14" fill="#f2b65e"/><circle cx="37" cy="26" r="12" fill="#0c1220"/></svg>
+    <h2 tabindex="-1" id="fbDoneTitle">잘 받았어요. 고마워요!</h2>
+    <p>보내 주신 이야기는 고요를 가꾸는 데 소중히 쓸게요.</p>
+    <button class="go" type="button" data-close style="border:0;font:inherit;font-weight:600;cursor:pointer;justify-self:center">닫기</button>
+  </div>
+</dialog>
+<script>
+{
+  const dlg=document.getElementById('fbDlg'),form=document.getElementById('fbForm'),done=document.getElementById('fbDone');
+  const msg=document.getElementById('fbMsg'),count=document.getElementById('fbCount'),err=document.getElementById('fbErr'),send=document.getElementById('fbSend');
+  const showErr=t=>{err.textContent=t;err.hidden=!t};
+  const open=()=>{if(dlg.open)return;form.hidden=false;done.hidden=true;showErr('');dlg.showModal();setTimeout(()=>msg.focus(),30)};
+  const close=()=>dlg.close();
+  document.getElementById('fbOpen').addEventListener('click',open);
+  dlg.addEventListener('click',e=>{if(e.target===dlg||e.target.closest('[data-close]'))close()});
+  dlg.addEventListener('close',()=>{if(location.hash==='#feedback')history.replaceState(null,'',location.pathname+location.search)});
+  msg.addEventListener('input',()=>{count.textContent=[...msg.value].length+' / 1000'});
+  const fromHash=()=>{if(location.hash==='#feedback')open()};
+  addEventListener('hashchange',fromHash);fromHash();
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();showErr('');
+    const fd=new FormData(form),text=String(fd.get('message')||'').trim();
+    if([...text].length<2){showErr('내용을 2자 이상 적어 주세요.');msg.focus();return}
+    let page=location.pathname;
+    try{const r=document.referrer&&new URL(document.referrer);if(r&&r.origin===location.origin&&r.pathname!==location.pathname)page=r.pathname}catch(_){}
+    const data={kind:fd.get('kind'),message:text,nickname:String(fd.get('nickname')||'').trim(),contact:String(fd.get('contact')||'').trim(),website:String(fd.get('website')||''),page};
+    send.disabled=true;send.textContent='보내는 중…';
+    try{
+      const res=await fetch('/api/feedback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+      const out=await res.json().catch(()=>({}));
+      if(!res.ok||!out.ok)throw new Error(out.error||'지금은 보낼 수 없어요. 조금 뒤에 다시 시도해 주세요.');
+      form.reset();count.textContent='0 / 1000';form.hidden=true;done.hidden=false;document.getElementById('fbDoneTitle').focus();
+    }catch(x){showErr(x instanceof TypeError?'인터넷 연결을 확인하고 다시 보내 주세요.':x.message)}
+    finally{send.disabled=false;send.textContent='보내기'}
+  });
+}
+</script>
 
 <script>
 {
