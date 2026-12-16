@@ -13,10 +13,23 @@ const SCHEMA = [
      nickname TEXT,
      contact TEXT,
      page TEXT,
-     ip_hash TEXT NOT NULL
+     ip_hash TEXT NOT NULL,
+     support_amount INTEGER,
+     depositor TEXT,
+     support_status TEXT DEFAULT 'none'
    )`,
   `CREATE INDEX IF NOT EXISTS feedback_ip_time ON feedback (ip_hash, created_at)`,
 ];
+
+// 예전에 만들어진 테이블에 없을 수 있는 컬럼들. 없는 것만 ALTER TABLE로 추가해요.
+const ADDED_COLUMNS = [
+  ["support_amount", "INTEGER"],
+  ["depositor", "TEXT"],
+  ["support_status", "TEXT DEFAULT 'none'"],
+];
+
+const SUPPORT_MIN = 1000;
+const SUPPORT_MAX = 1000000;
 
 let schemaReady = false;
 
@@ -79,6 +92,22 @@ async function handleFeedback(request, env, url) {
   if (chars(nickname) > 20) return json({ ok: false, error: "닉네임은 20자까지예요." }, 400);
   if (chars(contact) > 100) return json({ ok: false, error: "연락처는 100자까지예요." }, 400);
 
+  // 후원과 함께 보낸 의견: 금액과 입금자명을 확인하고 'pending'(입금 확인 대기)으로 저장해요.
+  const isSupport = body.support === true;
+  let supportAmount = null;
+  let depositor = null;
+  let supportStatus = "none";
+  if (isSupport) {
+    supportAmount = body.support_amount;
+    if (!Number.isInteger(supportAmount) || supportAmount < SUPPORT_MIN || supportAmount > SUPPORT_MAX) {
+      return json({ ok: false, error: "후원 금액은 1,000원부터 1,000,000원까지 적을 수 있어요." }, 400);
+    }
+    depositor = str(body.depositor);
+    if (!depositor) return json({ ok: false, error: "입금자명을 적어 주세요." }, 400);
+    if (chars(depositor) > 20) return json({ ok: false, error: "입금자명은 20자까지예요." }, 400);
+    supportStatus = "pending";
+  }
+
   await ensureSchema(env.DB);
 
   // IP 원문은 저장하지 않고 해시만 남겨요.
@@ -94,8 +123,11 @@ async function handleFeedback(request, env, url) {
   }
 
   await env.DB
-    .prepare(`INSERT INTO feedback (kind, message, nickname, contact, page, ip_hash) VALUES (?, ?, ?, ?, ?, ?)`)
-    .bind(kind, message, nickname || null, contact || null, page || null, ipHash)
+    .prepare(
+      `INSERT INTO feedback (kind, message, nickname, contact, page, ip_hash, support_amount, depositor, support_status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .bind(kind, message, nickname || null, contact || null, page || null, ipHash, supportAmount, depositor, supportStatus)
     .run();
 
   return json({ ok: true });
@@ -104,6 +136,17 @@ async function handleFeedback(request, env, url) {
 async function ensureSchema(db) {
   if (schemaReady) return;
   for (const sql of SCHEMA) await db.prepare(sql).run();
+
+  const { results } = await db.prepare(`PRAGMA table_info(feedback)`).all();
+  const have = new Set((results || []).map((c) => c.name));  for (const [name, type] of ADDED_COLUMNS) {
+    if (have.has(name)) continue;
+    try {
+      await db.prepare(`ALTER TABLE feedback ADD COLUMN ${name} ${type}`).run();
+    } catch (err) {
+      // 다른 요청이 거의 동시에 먼저 추가했다면 그대로 넘어가요.
+      if (!/duplicate column/i.test(String(err && err.message))) throw err;
+    }
+  }
   schemaReady = true;
 }
 

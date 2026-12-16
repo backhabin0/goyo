@@ -160,6 +160,14 @@
       "@type": "Answer",
       "text": "첫 화면 아래의 '의견 보내기' 버튼이나 각 공간 설명서 안의 '의견 보내기' 링크로 개발자에게 바로 알려 주세요. 새 공간 제안, 불편한 점, 좋았던 점 무엇이든 좋아요. 답장을 원하면 연락처를 남겨 주세요."
      }
+    },
+    {
+     "@type": "Question",
+     "name": "후원하면 원하는 공간이 만들어지나요?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "후원과 함께 보낸 의견은 가장 먼저 읽고, 다음에 만들 공간을 고를 때 우선으로 검토해요. 다만 꼭 만들어진다는 약속은 아니에요. 후원 없이 보낸 의견도 모두 꼼꼼히 읽어요."
+     }
     }
    ]
   }
@@ -301,12 +309,38 @@ a.era:hover,a.era:focus-visible{transform:translateY(-3px);border-color:rgba(242
 .fb-done .moon{width:64px;height:64px}
 .fb-done h2{font-size:26px}
 .fb-done p{margin:0;color:var(--muted)}
+.fb-sup{display:grid;gap:12px}
+.fb-tog{display:flex;align-items:center;gap:12px;min-height:52px;padding:10px 14px;border-radius:16px;border:1px solid var(--line);background:rgba(242,182,94,.06);cursor:pointer;position:relative}
+.fb-tog input{position:absolute;opacity:0;width:1px;height:1px}
+.fb-tog .sw{flex:none;width:46px;height:28px;border-radius:999px;background:#2a3348;border:1px solid var(--line);position:relative;transition:background .15s}
+.fb-tog .sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--ink);transition:transform .15s}
+.fb-tog input:checked+.sw{background:var(--warm);border-color:var(--warm)}
+.fb-tog input:checked+.sw::after{transform:translateX(18px);background:#1a1206}
+.fb-tog input:focus-visible+.sw{outline:3px solid var(--warm);outline-offset:3px}
+.fb-tog .t{font-size:15px}.fb-tog .t small{color:var(--warm);font-size:14px;font-weight:600}
+.fb-supbox{display:grid;gap:14px;padding:16px;border-radius:18px;border:1px solid rgba(242,182,94,.35);background:var(--deep)}
+.fb-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.fb-steps li{font-size:13px;line-height:1.35;color:var(--muted);text-align:center;padding:8px 6px;border-radius:12px;background:rgba(255,255,255,.04)}
+.fb-steps b{display:block;color:var(--warm);font-size:15px}
+.fb-acct{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 16px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
+.fb-acct .bank{display:block;font-size:13px;color:var(--muted)}
+.fb-acct .num{display:block;font-size:20px;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.fb-acct .who{font-size:14px;color:var(--muted)}
+.fb-copy{min-height:42px;padding:0 16px;border-radius:999px;border:1px solid var(--warm);background:transparent;color:var(--warm);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.fb-copy.ok{background:var(--warm);color:#1a1206}
+.fb-copy:focus-visible{outline:3px solid var(--warm);outline-offset:3px}
+.fb-hint{font-size:13px;color:var(--muted);margin-top:5px}
+.fb-note{margin:0;font-size:12.5px;line-height:1.55;color:var(--muted)}
+.fb-done h2.sup{font-size:22px;line-height:1.35;max-width:18em}
 @media (max-width:640px){
   .fb-card{grid-template-columns:minmax(0,1fr);padding:20px}
   .fb-card .go{justify-self:stretch;justify-content:center}
   #fbDlg{width:100%;max-width:none;max-height:92dvh;margin:auto 0 0;border-radius:22px 22px 0 0;border-bottom:0}
   .fb-in{padding:20px 16px calc(18px + env(safe-area-inset-bottom,0))}
   .fb-row{grid-template-columns:minmax(0,1fr)}
+  .fb-steps li{font-size:12px;padding:7px 4px}
+  .fb-acct .num{font-size:18px}
+  .fb-copy{flex:1 1 100%}
 }
 </style>
 <main>
@@ -378,6 +412,7 @@ a.era:hover,a.era:focus-visible{transform:translateY(-3px);border-color:rgba(242
 <div class="q"><h3>어떻게 움직이나요?</h3><p>WASD나 방향키로 걷거나, 가고 싶은 바닥을 클릭하거나 눌러서 이동해요. 화면을 드래그하면 주위를 둘러볼 수 있고, 평상·벤치·그네 같은 자리를 누르면 앉아서 쉴 수 있어요.</p></div>
 <div class="q"><h3>시간 제한이나 경쟁이 있나요?</h3><p>없어요. 시간 제한도 점수 경쟁도 없이 원하는 만큼 머물면 돼요. 연 날리기, 문방구 뽑기, 물수제비, 사진 찍기 같은 작은 놀이만 있어요.</p></div>
 <div class="q"><h3>만들어 줬으면 하는 공간이 있으면 어떻게 하나요?</h3><p>첫 화면 아래의 '의견 보내기' 버튼이나 각 공간 설명서 안의 '의견 보내기' 링크로 개발자에게 바로 알려 주세요. 새 공간 제안, 불편한 점, 좋았던 점 무엇이든 좋아요. 답장을 원하면 연락처를 남겨 주세요.</p></div>
+<div class="q"><h3>후원하면 원하는 공간이 만들어지나요?</h3><p>후원과 함께 보낸 의견은 가장 먼저 읽고, 다음에 만들 공간을 고를 때 우선으로 검토해요. 다만 꼭 만들어진다는 약속은 아니에요. 후원 없이 보낸 의견도 모두 꼼꼼히 읽어요.</p></div>
 </div>
   </section>
   <section class="sec" aria-labelledby="fb-h">
@@ -399,6 +434,22 @@ a.era:hover,a.era:focus-visible{transform:translateY(-3px);border-color:rgba(242
       <label><input type="radio" name="kind" value="기타"><span>기타</span></label>
     </fieldset>
     <label class="fb-f"><span>내용</span><textarea name="message" id="fbMsg" required minlength="2" maxlength="1000" placeholder="예) 비 오는 날 창가 카페 공간이 있으면 좋겠어요."></textarea><span class="fb-count" id="fbCount" aria-live="polite">0 / 1000</span></label>
+    <div class="fb-sup">
+      <label class="fb-tog"><input type="checkbox" id="fbSup" role="switch" aria-controls="fbSupBox" aria-expanded="false"><span class="sw" aria-hidden="true"></span><span class="t"><b>후원과 함께 보내기</b> · <small>우선 검토</small></span></label>
+      <div class="fb-supbox" id="fbSupBox" hidden>
+        <ol class="fb-steps" aria-label="후원 순서"><li><b>①</b>계좌번호 복사</li><li><b>②</b>은행 앱에서 송금</li><li><b>③</b>입금자명 적고 보내기</li></ol>
+        <div class="fb-acct"><div><span class="bank">카카오뱅크</span><b class="num" id="fbAcct">3333-14-0838038</b><span class="who">백하빈</span></div><button class="fb-copy" id="fbCopy" type="button">계좌번호 복사</button></div>
+        <fieldset class="fb-chips" id="fbAmt"><legend>후원 금액</legend>
+          <label><input type="radio" name="amount" value="3000" checked><span>3,000원</span></label>
+          <label><input type="radio" name="amount" value="5000"><span>5,000원</span></label>
+          <label><input type="radio" name="amount" value="10000"><span>10,000원</span></label>
+          <label><input type="radio" name="amount" value="custom"><span>직접 입력</span></label>
+        </fieldset>
+        <label class="fb-f" id="fbCustomWrap" hidden><span>직접 입력 <small>(1,000원 이상)</small></span><input id="fbCustom" inputmode="numeric" autocomplete="off" placeholder="예) 7,000"></label>
+        <label class="fb-f"><span>입금자명</span><input id="fbDep" name="depositor" maxlength="20" autocomplete="off"><span class="fb-hint">은행 앱에 찍히는 이름 그대로 적어 주세요</span></label>
+        <p class="fb-note">후원과 함께 보낸 의견은 가장 먼저 읽고, 다음에 만들 공간을 고를 때 우선으로 검토해요. 꼭 만들어진다는 약속은 아니에요. 입금이 확인되면 우선 검토 목록에 올라가요.</p>
+      </div>
+    </div>
     <div class="fb-row">
       <label class="fb-f"><span>닉네임 <small>(선택)</small></span><input name="nickname" maxlength="20" autocomplete="nickname"></label>
       <label class="fb-f"><span>연락처 <small>(선택, 답장을 원하면)</small></span><input name="contact" maxlength="100" autocomplete="email" placeholder="이메일 등"></label>
@@ -419,7 +470,24 @@ a.era:hover,a.era:focus-visible{transform:translateY(-3px);border-color:rgba(242
   const dlg=document.getElementById('fbDlg'),form=document.getElementById('fbForm'),done=document.getElementById('fbDone');
   const msg=document.getElementById('fbMsg'),count=document.getElementById('fbCount'),err=document.getElementById('fbErr'),send=document.getElementById('fbSend');
   const showErr=t=>{err.textContent=t;err.hidden=!t};
-  const open=()=>{if(dlg.open)return;form.hidden=false;done.hidden=true;showErr('');dlg.showModal();setTimeout(()=>msg.focus(),30)};
+
+  const sup=document.getElementById('fbSup'),supBox=document.getElementById('fbSupBox'),dep=document.getElementById('fbDep');
+  const custom=document.getElementById('fbCustom'),customWrap=document.getElementById('fbCustomWrap'),copyBtn=document.getElementById('fbCopy');
+  const doneTitle=document.getElementById('fbDoneTitle'),doneText=doneTitle.nextElementSibling;
+  const syncSup=()=>{supBox.hidden=!sup.checked;sup.setAttribute('aria-expanded',String(sup.checked));send.textContent=sup.checked?'후원과 함께 보내기':'보내기'};
+  sup.addEventListener('change',()=>{syncSup();if(sup.checked)setTimeout(()=>supBox.scrollIntoView({block:'nearest',behavior:'smooth'}),30)});
+  const syncAmt=()=>{const c=form.querySelector('input[name=amount]:checked');customWrap.hidden=!(c&&c.value==='custom')};
+  document.getElementById('fbAmt').addEventListener('change',()=>{syncAmt();if(!customWrap.hidden)custom.focus()});
+  custom.addEventListener('input',()=>{const d=custom.value.replace(/\D/g,'').replace(/^0+/,'').slice(0,7);custom.value=d?Number(d).toLocaleString('ko-KR'):''});
+  copyBtn.addEventListener('click',async()=>{
+    const num=document.getElementById('fbAcct').textContent.trim();let ok=false;
+    try{await navigator.clipboard.writeText(num);ok=true}catch(_){
+      const t=document.createElement('textarea');t.value=num;t.setAttribute('readonly','');t.style.cssText='position:fixed;opacity:0';dlg.appendChild(t);t.select();try{ok=document.execCommand('copy')}catch(_){}t.remove()}
+    copyBtn.textContent=ok?'복사했어요':'길게 눌러 복사해 주세요';copyBtn.classList.toggle('ok',ok);
+    clearTimeout(copyBtn._t);copyBtn._t=setTimeout(()=>{copyBtn.textContent='계좌번호 복사';copyBtn.classList.remove('ok')},2000);
+  });
+  const resetSup=()=>{sup.checked=false;syncSup();syncAmt()};
+  const open=()=>{if(dlg.open)return;form.hidden=false;done.hidden=true;syncSup();syncAmt();showErr('');dlg.showModal();setTimeout(()=>msg.focus(),30)};
   const close=()=>dlg.close();
   document.getElementById('fbOpen').addEventListener('click',open);
   dlg.addEventListener('click',e=>{if(e.target===dlg||e.target.closest('[data-close]'))close()});
@@ -434,14 +502,26 @@ a.era:hover,a.era:focus-visible{transform:translateY(-3px);border-color:rgba(242
     let page=location.pathname;
     try{const r=document.referrer&&new URL(document.referrer);if(r&&r.origin===location.origin&&r.pathname!==location.pathname)page=r.pathname}catch(_){}
     const data={kind:fd.get('kind'),message:text,nickname:String(fd.get('nickname')||'').trim(),contact:String(fd.get('contact')||'').trim(),website:String(fd.get('website')||''),page};
+    const isSup=sup.checked;
+    if(isSup){
+      const c=form.querySelector('input[name=amount]:checked');
+      const amt=c&&c.value==='custom'?Number(custom.value.replace(/\D/g,'')):Number(c&&c.value);
+      if(!Number.isInteger(amt)||amt<1000||amt>1000000){showErr('후원 금액은 1,000원부터 1,000,000원까지 적을 수 있어요.');if(!customWrap.hidden)custom.focus();return}
+      const name=dep.value.trim();
+      if(!name){showErr('입금자명을 적어 주세요. 은행 앱에 찍히는 이름 그대로요.');dep.focus();return}
+      Object.assign(data,{support:true,support_amount:amt,depositor:name});
+    }
     send.disabled=true;send.textContent='보내는 중…';
     try{
       const res=await fetch('/api/feedback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
       const out=await res.json().catch(()=>({}));
       if(!res.ok||!out.ok)throw new Error(out.error||'지금은 보낼 수 없어요. 조금 뒤에 다시 시도해 주세요.');
-      form.reset();count.textContent='0 / 1000';form.hidden=true;done.hidden=false;document.getElementById('fbDoneTitle').focus();
+      form.reset();count.textContent='0 / 1000';resetSup();
+      doneTitle.textContent=isSup?'고마워요! 입금 확인 후 우선 검토 목록에 올려 둘게요.':'잘 받았어요. 고마워요!';doneTitle.classList.toggle('sup',isSup);
+      doneText.textContent=isSup?'입금자명으로 확인할게요. 보내 주신 이야기는 가장 먼저 읽어요.':'보내 주신 이야기는 고요를 가꾸는 데 소중히 쓸게요.';
+      form.hidden=true;done.hidden=false;doneTitle.focus();
     }catch(x){showErr(x instanceof TypeError?'인터넷 연결을 확인하고 다시 보내 주세요.':x.message)}
-    finally{send.disabled=false;send.textContent='보내기'}
+    finally{send.disabled=false;send.textContent=sup.checked?'후원과 함께 보내기':'보내기'}
   });
 }
 </script>
