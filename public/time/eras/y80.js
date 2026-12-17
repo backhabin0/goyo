@@ -27,7 +27,7 @@ function buildY80(W){W_cur=W;
   [[-12,-1],[12,-1]].forEach(([x,z])=>{const l=new THREE.PointLight(0xffb070,.9,18);l.position.set(x,5,z);P.add(l)});
   /* parked + moving cars */
   [[-20,-16,0x8a2a2a],[-14,-16,0xd8d0c0],[14,-16,0x2a3a6a],[20,-16,0x5a5a5a]].forEach(([x,z,c])=>{const cb=carBox(c,{L:4,W:1.7});cb.position.set(x,0,z);cb.rotation.y=Math.PI/2;P.add(cb);W.obs.push([x-1,z-2.2,x+1,z+2.2])});
-  const ring=[[-26,17],[26,17],[26,-18],[-26,-18]];mover(W,carBox(0xd8c890,{lights:true,taxi:'TAXI'}),ring,4.5);mover(W,carBox(0x3a5a3a,{lights:true}),ring,3.8,{off:40});
+  const ring=[[-26,17],[26,17],[26,-18],[-26,-18]];mover(W,carBox(0xd8c890,{lights:true,taxi:'TAXI'}),ring,4.5,{stops:[[0,17,'놀이터 앞'],[0,-18,'아파트 정문']],dwell:7,ride:{name:'택시',seat:[-.3,.05,.35],eye:[-.2,1.15,.35],pov:true,look:Math.PI/2,r:3.6,hello:'택시에 탔어요. 아저씨가 라디오를 켜 두셨네요. 정류장에 서면 E로 내려요'}});mover(W,carBox(0x3a5a3a,{lights:true}),ring,3.8,{off:40});
   /* people */
   W.kidSwings.forEach(k=>{k.npc=npc(W,{x:k.x,z:k.z,top:pick([0xe05a5a,0x5a8ad8,0xe8c040]),scale:.72,sit:true,face:0,sitY:.5})});
   for(let i=0;i<4;i++)npc(W,{x:0,z:0,top:pick([0xe05a5a,0x5a8ad8,0xe8c040,0x5ab87a]),scale:.72,path:[[-9,10],[9,10],[9,-10],[-9,-10]].map(([a,b])=>[a*(1-i*.05),b*(1-i*.05)]),speed:1.7});
@@ -48,4 +48,11 @@ function extY80(W){W.bounds=[-46,-36,46,58];
   for(let z=34;z<56;z+=7){const l=halo(0,3.2,z,3,0xffc070,.5)}[[-2,40],[2,48]].forEach(([x,z])=>{const l=new THREE.PointLight(0xffb070,.7,12);l.position.set(x,3,z);P.add(l)});
   for(let i=0;i<5;i++)npc(W,{x:0,z:0,top:pick([0x8a6a9a,0x6a8aa0,0xd8a070,0xe0c0a0]),hat:i%2?'bun':null,skirt:i%2?0x5a4a6a:null,path:[[-1.6,58],[-1.6,30],[1.6,30],[1.6,58]],speed:.8+rnd()*.3});
   bench(W,-3,52,Math.PI/2,{n:2,w:1.6,back:false});}
-defineEra('y80',{build:buildY80,ext:extY80});
+/* 1단계: 동네의 하루 (사 먹기, 놀이, 추억 쪽지, 동네 사람들 대사, 장수 소리, 틀어 두기 시간대·날씨) */
+const LIFE_Y80={tod:'dusk',weather:['clear','clear','rain','fog'],
+  lines:['저녁 먹을 시간이다, 들어와!','숙제는 다 했니?','포장마차 어묵 국물 끝내준다.','오늘 밤에 연속극 하는 날이지?','5층까지 계단으로 오르려면 숨차.','그네 한 번만 더 타고 갈래.','컬러 텔레비전 들여놓은 집 봤어?'],
+  peddlers:[{k:'tofu',cap:'딸랑딸랑, 두부 장수 종소리가 아파트 단지를 돌아요.'},{k:'muk',cap:'"찹쌀떡~ 메밀묵~" 해 진 단지에 밤 장수 목소리가 울려요.'}],
+  snacks:[{x:3.4,z:40,ry:-1.5707963267948966,name:'붕어빵',price:'3개 100원',k:'bung',stall:'cart',col:0x8a3a2a,awn:0xf0c040,say:'붕어빵 세 개 주세요!'},{x:-3.4,z:46,ry:1.5707963267948966,name:'떡꼬치',price:'100원',k:'tteokkochi',stall:'table',cloth:0xf0d8b0,say:'떡꼬치 하나요, 양념 듬뿍!'}],
+  memos:[{k:'cassette',x:11.8,z:12,ry:-1.5707963267948966,t:'카세트 라디오',d:'좋아하는 노래가 라디오에 나오길 기다렸다가 녹음 버튼을 같이 눌렀어요. 디제이 목소리가 섞여도 소중한 테이프였지요.\n늘어진 테이프는 연필에 끼워 돌려서 감았대요.'},{k:'colortv',x:-11.5,z:12,ry:1.5707963267948966,t:'컬러 텔레비전',d:'흑백이던 화면에 색이 들어오던 해, 동네 아이들은 만화 주인공 옷 색깔을 처음 알았어요.\n채널을 돌리려면 텔레비전 앞까지 걸어가 다이얼을 딸깍딸깍 돌려야 했대요.'}],
+  games:[{type:'band',x:-6,z:9,ry:0},{type:'gonggi',x:7.5,z:10},{type:'ddakji',x:-8,z:-10}]};
+defineEra('y80',{build:buildY80,ext:extY80,life:LIFE_Y80});

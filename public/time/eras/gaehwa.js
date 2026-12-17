@@ -63,8 +63,8 @@ function buildGaehwa(W){
   for(let i=0;i<3;i++)npc(W,{x:0,z:0,top:pick(HANBOK_W),hat:'bun',skirt:pick(HANBOK_W),long:true,path:i%2?loopE:loopW,speed:.8+rnd()*.2});
   for(let i=0;i<3;i++)npc(W,{x:0,z:0,top:0x1a1c22,hat:'cap',pants:0x1a1c22,bag:0x6a4a2a,path:i%2?loopW:loopE,speed:1.1+rnd()*.2});
   npc(W,{x:0,z:0,top:pick(HANBOK),hat:'gat',skirt:0xe8e2d2,long:true,path:[[-26,-8],[-14,-8],[-14,-22],[-26,-22]],speed:.7});
-  mover(W,tram(0x7a3a2a),[[1.2,31],[1.2,-24]],2.2,{ping:true,wait:8,bell:true});
-  mover(W,rickshaw(),[[-5.2,33],[-5.2,-22],[-2.6,-22],[-2.6,33]],1.3);mover(W,rickshaw(),[[-2.6,-22],[-2.6,33],[-5.2,33],[-5.2,-22]],1.2,{off:30});
+  mover(W,tram(0x7a3a2a),[[1.2,31],[1.2,-24]],2.2,{ping:true,wait:8,bell:true,ride:{name:'전차',seat:[0,.65,-.5],eye:[0,2.15,-.5],pov:true,look:Math.PI/2,r:5.5,bell:true,ends:['음악당 앞','정거장 앞'],hello:'전차에 탔어요. 창밖을 드래그로 둘러보고, 정거장에 서면 E로 내려요'}});
+  const rk={name:'인력거',seat:[-.05,.55,0],r:2.8,camR:7},rs=[[-3.9,-22,'정거장 앞'],[-3.9,33,'음악당 앞']];mover(W,rickshaw(),[[-5.2,33],[-5.2,-22],[-2.6,-22],[-2.6,33]],1.3,{stops:rs,dwell:6,ride:rk});mover(W,rickshaw(),[[-2.6,-22],[-2.6,33],[-5.2,33],[-5.2,-22]],1.2,{off:30,stops:rs,dwell:6,ride:rk});
 }
 function station(W,x,z,ry){const g=bld(W,x,z,16,8,8,ry,{fac:{wall:'#8a4a3a',style:'brick',frame:'#e8dcc0',glass:'#3a4a58',floors:2},shop:true,roof:'slate',roofCol:0x3a4a5a,pitch:.6,sign:{text:'정거장',bg:'#1e2a22',fg:'#e8d8a8',font:SERIF,h:1,y:5.2}});
   const tw=mesh(box(3,4,3),mat(0x8a4a3a,.9),0,10,0,g);const ck=mesh(new THREE.CircleGeometry(1,28),new THREE.MeshStandardMaterial({map:clockTex}),0,10.4,1.52,g);mesh(new THREE.ConeGeometry(2.4,2.6,4),mat(0x3a4a5a,.6),0,13.3,0,g).rotation.y=Math.PI/4;return g}
@@ -85,4 +85,11 @@ function extGaehwa(W){W.bounds=[-46,-36,62,52];
   /* bandstand park (south) */
   ground(-10,34,10,52,'paving',3,.013);{const g=grp(0,41,0);mesh(cyl(3.2,3.4,.6,16),mat(0x9a948a),0,.3,0,g);for(let i=0;i<8;i++){const a=i/8*Math.PI*2;mesh(cyl(.08,.08,3,8),mat(0xe8e0d0),Math.cos(a)*2.8,1.9,Math.sin(a)*2.8,g)}mesh(new THREE.ConeGeometry(3.6,1.6,8),mat(0x3a6a5a,.6,.3),0,4.2,0,g);W.obs.push([-3.4,37.6,3.4,44.4])}
   bench(W,-6,38,Math.PI/2,{n:2,leg:0x1a1a1a});bench(W,6,44,-Math.PI/2,{n:2,leg:0x1a1a1a});for(let i=0;i<3;i++)npc(W,{x:-1+i,z:40.5,top:0x2a2a40,hat:'fedora',pants:0x2a2a40,kind:'stand',face:Math.PI});}
-defineEra('gaehwa',{build:buildGaehwa,ext:extGaehwa});
+/* 1단계: 동네의 하루 (사 먹기, 놀이, 추억 쪽지, 동네 사람들 대사, 장수 소리, 틀어 두기 시간대·날씨) */
+const LIFE_GAEHWA={tod:'day',weather:['clear','clear','rain','fog'],
+  lines:['전차 타 보셨소? 참으로 빠르더이다.','저 시계탑 종이 울리면 정각이라오.','양복이 아직 어색하구려.','사진관에서 박은 사진, 혼이 빠져나간다던데 정말이오?','가배차 한 잔 하러 가는 길이오.','은행잎이 참 노랗소.','유성기 소리가 저 가게에서 흘러나오는구려.'],
+  peddlers:[{k:'news',cap:'"신문이오, 신문!" 신문팔이 소년이 거리를 뛰어가요.'},{k:'water',cap:'"물 사려~" 물장수 소리가 양관 골목에 울려요.'}],
+  snacks:[{x:-7.5,z:38,ry:0,name:'호떡',price:'2전',k:'hotteok',stall:'cart',col:0x5a3a2a,awn:0xe8dcc0,serif:true,say:'호떡 하나 주시오!'},{x:6.5,z:37,ry:-1.5707963267948966,name:'군고구마',price:'5전',k:'goguma',stall:'brazier',serif:true,say:'군고구마 하나 주시구려.'}],
+  memos:[{k:'gramo',x:9.3,z:-11,ry:-1.5707963267948966,t:'유성기',d:'태엽을 감고 바늘을 올리면 나팔에서 노래가 흘러나왔어요. 처음 들은 사람들은 상자 안에 사람이 들었나 들여다봤대요.\n음반 한 장이 쌀 몇 말 값이던 시절이에요.'},{k:'watch',x:-13.5,z:-24,ry:0,t:'회중시계',d:'조끼 주머니에서 줄 달린 시계를 꺼내 시간을 보는 게 멋쟁이의 상징이었어요.\n시계탑 종소리에 맞춰 바늘을 맞추던 사람들이 있었대요.'}],
+  games:[{type:'hoop',x:-15,z:-13},{type:'jegi',x:-27,z:-20}]};
+defineEra('gaehwa',{build:buildGaehwa,ext:extGaehwa,life:LIFE_GAEHWA});

@@ -51,7 +51,7 @@ function buildY70(W){W_cur=W;
   for(let i=0;i<3;i++)npc(W,{x:0,z:0,top:0x1a1c22,pants:0x1a1c22,hat:'cap',bag:0x5a3a2a,path:i%2?sr:sl,speed:1.1});
   npc(W,{x:0,z:0,top:pick(HANBOK),hat:'bun',skirt:0x5a5a7a,long:true,path:sl,speed:.6});
   npc(W,{x:-24,z:8.6,top:0xf4f0e8,pants:0x3a3a40,sit:true,face:0,sitY:.62,hat:'towel'});
-  mover(W,busBox(0x3a6a9a,{bonnet:true,label:'읍내 ↔ 시내',stripe:0xf4f0e8}),[[-2.6,70],[-2.6,-14],[2.6,-14],[2.6,70]],3.2,{});
+  mover(W,busBox(0x3a6a9a,{bonnet:true,label:'읍내 ↔ 시내',stripe:0xf4f0e8}),[[-2.6,70],[-2.6,-14],[2.6,-14],[2.6,70]],3.2,{stops:[[-2.6,12,'시외버스 정류장'],[2.6,29,'이발소 앞']],dwell:7,ride:{name:'시골 버스',seat:[-1,.55,.5],eye:[-1,2.1,.5],pov:true,look:Math.PI/2,r:6,hello:'시골 버스에 탔어요. 창밖을 드래그로 둘러보고, 정류장에 서면 E로 내려요'}});
   mover(W,riderBike(0x2a2a2a,0xf4f0e8),[[2.6,-15],[2.6,40],[-2.6,40],[-2.6,-15]],2.2,{off:30});
   mover(W,riderBike(0x6a2a2a,0x1a1c22),[[-2.8,40],[-2.8,-15],[2.8,-15],[2.8,40]],2.6,{off:70});
   let lastPh=999;
@@ -71,4 +71,11 @@ function extY70(W){W.bounds=[-60,-21,46,50];
   bld(W,20,46,22,8,7,Math.PI,{fac:{wall:'#e8dcc0',style:'wood',floors:2,cols:8,frame:'#5a4a3a'},roof:'slate',roofCol:0x3a5a7a,sign:{text:'읍내 국민학교',bg:'#f4f0e8',fg:'#2a3a6a',font:SERIF,h:.9,y:5.6}});
   ground(8,30,34,42,'dirt',5,.013);for(let i=0;i<3;i++)npc(W,{x:0,z:0,top:0x1a1c22,hat:'cap',pants:0x1a1c22,scale:.75,path:[[12,32],[30,32],[30,40],[12,40]],speed:1.7});
   mesh(cyl(.06,.08,8,8),mat(0xd8d8d8,.3,.6),26,4,33);[-1,1].forEach(s=>mesh(cyl(.05,.05,1.8,6),mat(0x9a9a9a,.3,.7),14+s*.8,.9,31));mesh(cyl(.03,.03,1.8,6),mat(0xbababa,.3,.8),14,1.8,31).rotation.z=Math.PI/2;}
-defineEra('y70',{build:buildY70,ext:extY70});
+/* 1단계: 동네의 하루 (사 먹기, 놀이, 추억 쪽지, 동네 사람들 대사, 장수 소리, 틀어 두기 시간대·날씨) */
+const LIFE_Y70={tod:'day',weather:['clear','clear','rain'],
+  lines:['버스 놓치면 한 시간 기다려야 혀.','다방에서 쌍화차 한 잔 할까?','기차 지나갈 시간이여.','올해 농사는 풍년이겠구먼.','매미 소리 한번 요란하네.','읍내 장날이 내일이지?','라디오에서 새 노래 나오더라. 통기타 치는 거.'],
+  peddlers:[{k:'yeot',cap:'철컥철컥, 엿장수 가위 소리가 읍내 길을 따라와요.'},{k:'tofu',cap:'딸랑딸랑, 두부 장수 자전거가 지나가요.'},{k:'ice',cap:'"아이스께끼~ 시원한 아이스께끼!" 아이스박스를 멘 아이가 외치고 가요.'}],
+  snacks:[{x:-5.6,z:20,ry:1.5707963267948966,name:'달고나',price:'10원',k:'dalgona',stall:'table',cloth:0xf0e0b0,say:'달고나 하나요! 별 모양으로요.'},{x:13.5,z:36,ry:1.5707963267948966,name:'쫀드기',price:'10원',k:'jjondeugi',stall:'table',cloth:0xe8d8c0,say:'쫀드기 두 개 주세요!'}],
+  memos:[{k:'phone',x:-5.4,z:33.5,ry:1.5707963267948966,t:'다이얼 전화기',d:'번호 구멍에 손가락을 넣고 끝까지 돌렸다가 놓으면 드르륵 돌아왔어요. 9나 0이 들어간 번호는 한참 걸렸지요.\n동네에 전화 있는 집이 드물어 다방이나 가게로 전화를 받으러 뛰어가곤 했대요.'},{k:'radio',x:6.3,z:13,ry:-1.5707963267948966,t:'트랜지스터라디오',d:'건전지 넣은 작은 라디오를 들고 논두렁에도, 평상에도 갔어요. 다이얼을 살살 돌려 지지직 사이로 노래를 찾았지요.\n신청곡이 나오면 동네 사람들이 다 같이 귀를 기울였대요.'}],
+  games:[{type:'band',x:21,z:36,ry:0},{type:'ddakji',x:-29,z:18},{type:'marble',x:-17,z:17},{type:'hoop',x:34,z:37}]};
+defineEra('y70',{build:buildY70,ext:extY70,life:LIFE_Y70});

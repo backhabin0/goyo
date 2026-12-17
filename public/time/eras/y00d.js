@@ -59,4 +59,11 @@ function buildY00d(W){W_cur=W;
     if(!(player.seat&&player.seat.swing)&&player.g.position.y!==0)player.g.position.y=0;
     W.kidSwings.forEach(k=>{const a=Math.sin(t*1.8+k.i)*.5;k.pv.rotation.x=a;k.npc.av.g.position.z=k.z+Math.sin(a)*2.25;k.npc.av.g.position.y=2.25*(1-Math.cos(a))})};
 }
-defineEra('y00d',{build:buildY00d});
+/* 1단계: 동네의 하루 (사 먹기, 놀이, 추억 쪽지, 동네 사람들 대사, 장수 소리, 틀어 두기 시간대·날씨) */
+const LIFE_Y00D={tod:'day',weather:['clear','clear','rain'],
+  lines:['학원 차 왔다!','문자 보냈는데 답장이 없네.','MP3에 노래 새로 넣었어.','디카로 벚꽃 찍자!','슬러시 파란 맛 먹을래?','놀이터에서 얼음땡 하자!','숙제 끝나면 PC방 가자.'],
+  peddlers:[{k:'egg',cap:'"계란이 왔어요~" 확성기 트럭이 단지 앞을 천천히 지나가요.'}],
+  snacks:[{x:2.5,z:40,ry:0,name:'솜사탕',price:'1,000원',k:'cotton',stall:'cart',col:0xf0a8c8,awn:0xf4f4f4,say:'솜사탕 하나요, 분홍색으로!'},{x:-11.2,z:17.5,ry:1.5707963267948966,name:'떡꼬치',price:'500원',k:'tteokkochi',stall:'table',cloth:0xf4e0c8,say:'떡꼬치 하나 주세요!'}],
+  memos:[{k:'flip',x:9.5,z:31,ry:-1.5707963267948966,t:'폴더폰',d:'딸깍 열고 딸깍 닫는 소리가 좋았어요. 문자는 한 통에 글자 수가 정해져 있어서 줄임말을 열심히 만들었지요.\n배경 화면과 벨 소리를 고르는 데 한참 걸렸대요.'},{k:'mp3',x:-9.5,z:9.5,ry:1.5707963267948966,t:'MP3 플레이어',d:'용량이 작아서 노래를 고르고 또 골라 넣었어요. 친구 것과 바꿔 들으며 서로의 취향을 알게 됐지요.\n목걸이 줄에 매달고 다니는 게 유행이었대요.'}],
+  games:[{type:'gonggi',x:0,z:14},{type:'ddakji',x:0,z:22},{type:'band',x:17,z:-14,ry:0}]};
+defineEra('y00d',{build:buildY00d,life:LIFE_Y00D});

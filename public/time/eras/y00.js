@@ -44,7 +44,7 @@ function buildY00(W){W_cur=W;
   for(let r=0;r<3;r++)mesh(box(16,.4*(r+1),1),mat(0x8a8680),0,.2*(r+1),-3+r);W.obs.push([-8,-3.5,8,-.5]);for(let r=0;r<3;r++)[-6,-2,2,6].forEach(x=>{const sx=x+(r===1?.0:0),sz=-3.2+r;addSeat(W,{x:sx,z:sz,face:0,hipsY:.4*(r+1)+.48,top:0,reach:0,items:'none',route:[[sx,-4.8],[sx,sz]]})});sign('응원 계단',9,2.1,-3.6,0,.42,{bg:'#0a0a12',fg:'#ff4a6a',glow:'#ff4a6a',neon:true,border:'#ff4a6a'});mesh(cyl(.06,.06,2.2,8),mat(0x5a5a6a),9,1.1,-3.55);for(let k=0;k<3;k++)npc(W,{x:-4+k*4,z:-2.2+k%2,face:0,top:0xd81c2a,hat:'horns',sit:true,sitY:.4*(k%2+1)+.48});
   for(let z=36;z>-6;z-=8){streetLamp(W,-6.4,z,'led',Math.PI/2);streetLamp(W,6.4,z-4,'led',-Math.PI/2)}
   [[-10,0],[10,0],[-10,16],[10,16]].forEach(([x,z])=>{const l=new THREE.PointLight(pick([0xff4ad0,0x4af0ff,0xffd040]),.8,14);l.position.set(x,4,z);P.add(l)});
-  const loop=[[-2.5,46],[-2.5,2],[2.5,2],[2.5,46]];for(let i=0;i<4;i++)mover(W,carBox(pick([0xf0a020,0xd8d8d8,0x2a2a2a]),{lights:true,taxi:i%2?'개인택시':'TAXI'}),loop,3.5+rnd(),{off:i*25});
+  const loop=[[-2.5,46],[-2.5,2],[2.5,2],[2.5,46]];for(let i=0;i<4;i++)mover(W,carBox(pick([0xf0a020,0xd8d8d8,0x2a2a2a]),{lights:true,taxi:i%2?'개인택시':'TAXI'}),loop,3.5+rnd(),{off:i*25,stops:[[-2.5,8,'전광판 앞'],[2.5,38,'골목 입구']],dwell:6,ride:{name:'택시',seat:[-.3,.05,.35],eye:[-.2,1.15,.35],pov:true,look:Math.PI/2,r:3.6,hello:'택시에 탔어요. 정류장에 서면 E로 내려요'}});
   const side=[[-8.4,38],[-8.4,-4],[-7.4,-4],[-7.4,38]],side2=[[8.4,-4],[8.4,38],[7.4,38],[7.4,-4]];
   for(let i=0;i<5;i++)npc(W,{x:0,z:0,top:i%2?0xd81c2a:pick([0x2a2a3a,0xe8e8e8,0x5a7aa8]),hat:i%2?'horns':null,pants:pick([0x2a3a6a,0x1a1a1a]),path:i%2?side:side2,speed:1+rnd()*.3});
   const fw=fireworks(W);W.fx.push({fn:(dt)=>fw.tick(dt)});W.cheering=true;let lastB=0,tvT=0;
@@ -59,4 +59,11 @@ function extY00(W){W.bounds=[-46,-36,64,46];
   for(let z=-30;z<40;z+=10){bench(W,45,z,-Math.PI/2,{n:2,leg:0x6a7078});streetLamp(W,44.5,z+5,'led',-Math.PI/2)}
   ground(36,-36,46,46,'paving',3,.011);for(let i=0;i<4;i++)npc(W,{x:0,z:0,top:i%2?0xd81c2a:0x2a2a3a,hat:i%2?'horns':null,path:[[47.5,-30],[47.5,40],[48.5,40],[48.5,-30]],speed:.9+rnd()*.3});
   [8,20,32].forEach(z=>tent(W,40.5,z,-Math.PI/2,pick([0xe07020,0xd0402a])));}
-defineEra('y00',{build:buildY00,ext:extY00});
+/* 1단계: 동네의 하루 (사 먹기, 놀이, 추억 쪽지, 동네 사람들 대사, 장수 소리, 틀어 두기 시간대·날씨) */
+const LIFE_Y00={tod:'night',tods:['night','dusk'],weather:['clear','clear','rain'],
+  lines:['오늘 밤은 다 같이 소리 높여 보자!','편의점에서 컵라면 먹고 가자.','택시 잡기 힘들겠는데.','막차 끊기기 전에 가야 해.','폴더폰 배터리 한 칸 남았어.','불꽃놀이 언제 해요?','내일 출근인데… 그래도 오늘은 즐기자.'],
+  peddlers:[],
+  snacks:[{x:-7.6,z:16.5,ry:1.5707963267948966,name:'어묵꼬치',price:'1,000원',k:'eomuk',stall:'cart',col:0xc83a2a,awn:0xf0c040,say:'어묵 하나요, 국물도 주세요!'},{x:7.6,z:12.5,ry:-1.5707963267948966,name:'닭꼬치',price:'1,500원',k:'dakkochi',stall:'table',cloth:0x2a2a2a,signBg:'#1a1a1a',signFg:'#ffd070',say:'닭꼬치 하나요, 매운맛으로!'}],
+  memos:[{k:'flip',x:-7.6,z:25,ry:1.5707963267948966,t:'폴더폰',d:'응원하다 찍은 사진은 화질이 거칠었지만, 그날 밤을 담기엔 충분했어요.\n문자 한 통 보내고 답장을 기다리며 몇 번이고 폴더를 열어 봤대요.'},{k:'dcam',x:39.5,z:12,ry:1.5707963267948966,t:'디지털카메라',d:'필름 걱정 없이 마음껏 찍을 수 있다는 게 신기했어요. 찍자마자 작은 화면으로 확인하고 다시 찍었지요.\n집에 와서 컴퓨터로 옮기는 시간이 제일 설렜대요.'}],
+  games:[]};
+defineEra('y00',{build:buildY00,ext:extY00,life:LIFE_Y00});

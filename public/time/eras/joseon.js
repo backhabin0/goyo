@@ -66,7 +66,7 @@ function buildJoseon(W){
   npc(W,{x:0,z:0,top:0xe6d6c0,hat:'bun',skirt:0x6a7ab8,long:true,path:[[-22,10],[-38,10],[-38,2],[-22,2]],speed:.6});
   for(let i=0;i<3;i++)npc(W,{x:0,z:0,top:pick(HANBOK_W),scale:.72,path:[[22,4],[34,4],[34,-1],[22,-1]],speed:1.4+rnd()*.4});
   [[-26,14.9,Math.PI],[-32,5.1,0],[-36,14.9,Math.PI]].forEach(([x,z,f])=>npc(W,{x,z,face:f,top:pick(HANBOK),hat:'towel',kind:'stand'}));
-  mover(W,oxcart(),[[-4.6,33],[-4.6,-21],[4.6,-21],[4.6,33]],.55);
+  mover(W,oxcart(),[[-4.6,33],[-4.6,-21],[4.6,-21],[4.6,33]],.55,{stops:[[0,-21,'성문 앞'],[0,33,'노을 마루 앞']],dwell:8,ride:{name:'소달구지',seat:[-.6,.66,0],r:3.4,camR:8,hello:'소달구지 짐칸에 올라탔어요. 정류장에 서면 E로 내려요'}});
   [[-12,30,-38],[8,34,-46],[24,28,-40],[-28,32,-44]].forEach(([x,y,z],i)=>kite(W,x,y,z,['#c83a3a','#3a5ab8','#e0b030','#3a8a5a'][i]));
   W.events={name:'연날리기',every:0};
 }
@@ -78,11 +78,18 @@ function extJoseon(W){W.bounds=[-62,-36,52,52];W.door=[0,30];
   bank(-62,-40,-46,60,0x6a5a42);river(W,-62,-40,-50,60,{hor:0xf4a878,sky:0x8a90c0,sunCol:0xffb070});
   for(let z=-30;z<56;z+=7)willow(-47.5+(rnd()-.5),z+rnd()*2,1.1);
   {mesh(box(2,.3,8),new THREE.MeshStandardMaterial({map:plank(28,35,38,1,3)}),-48.5,.3,18);W.obs.push([-50,14,-49.4,22])}
-  const fb=boat();const bm=boatman(fb,0xe8e2d2,'gat');mover(W,fb,[[-56,-30],[-56,56]],1.1,{ping:true,wait:10});
+  const fb=boat();const bm=boatman(fb,0xe8e2d2,'gat');mover(W,fb,[[-56,-30],[-56,56]],1.1,{ping:true,wait:10,ride:{name:'나룻배',seat:[.7,.12,0],r:9,camR:10,ends:['윗나루','아랫나루'],hello:'나룻배에 올랐어요. 나루에 닿으면 E로 내려요'}});
   pyeongsang(W,-44,26,Math.PI/2,{mat:0xc8b890,lie:true});pyeongsang(W,-44,8,Math.PI/2,{mat:0xc8b890});
   /* village school (south) */
   hanok(W,26,44,9,5,Math.PI,{sign:{text:'서당'},lit:1,maru:true});for(let i=0;i<3;i++)npc(W,{x:23.5+i*2.2,z:40.6,face:Math.PI,top:pick([0x9ac0d8,0xe8c8a0,0xc8d8a0]),scale:.7,sit:true,sitY:.58});npc(W,{x:21,z:41,face:Math.PI*.5,top:0xf2eee4,hat:'gat',skirt:0xe8e2d2,long:true,kind:'stand'});
   {const fl=[];for(let i=0;i<20;i++)fl.push([10+rnd()*40,48+rnd()*10,1+rnd()*.6]);pineForest(fl)}
   ground(-6,36,6,52,'sand',5,.012);for(let z=38;z<52;z+=8){lantern(-6.8,z,2.6,0xd04030);lantern(6.8,z,2.6,0x3060a0)}
   hanok(W,-13,44,7,4.6,Math.PI/2,{sign:{text:'찻집'},lit:1,maru:true});hanok(W,13,44,7,4.6,-Math.PI/2,{sign:{text:'방앗간'},lit:1,smoke:true});}
-defineEra('joseon',{build:buildJoseon,ext:extJoseon});
+/* 1단계: 동네의 하루 (사 먹기, 놀이, 추억 쪽지, 동네 사람들 대사, 장수 소리, 틀어 두기 시간대·날씨) */
+const LIFE_JOSEON={tod:'dusk',weather:['clear','clear','rain','fog'],
+  lines:['해 지기 전에 장 보고 들어가야지.','오늘 장터에 비단이 새로 들어왔다 하오.','연이 저리 높이 뜨는 걸 보니 내일은 맑겠구려.','이보시오, 성문 닫히기 전에 서두르시오.','주막 국밥 냄새가 여기까지 나는구려.','저 연못 연꽃이 참 곱소.','우리 집 누렁이 못 보셨소?','어허, 걸음이 가볍구먼. 좋은 일 있으시오?'],
+  peddlers:[{k:'water',cap:'"물 사려, 물~" 물장수가 물지게를 지고 골목을 지나가요.'},{k:'yeot',cap:'철컥철컥, 엿장수 가위 소리가 장터를 한 바퀴 돌아요.'}],
+  snacks:[{x:-25,z:9,ry:0,name:'엿',price:'엽전 한 닢',k:'yeot',stall:'table',cloth:0xd8c8a0,serif:true,say:'엿 한 가락 주시오!'},{x:6.6,z:12,ry:-1.5707963267948966,name:'군밤',price:'엽전 두 닢',k:'bam',stall:'brazier',serif:true,say:'군밤 한 봉지 주시오!'}],
+  memos:[{k:'dadeum',x:31,z:22.2,ry:0,t:'다듬잇돌',d:'해 질 녘이면 집집마다 또닥또닥 다듬이 소리가 났어요. 빨래한 옷감을 방망이로 두드려 구김을 펴던 소리예요.\n둘이 마주 앉아 박자를 맞추면 장단처럼 들렸대요.'},{k:'lamp',x:36,z:-5,ry:1.5707963267948966,t:'호롱불',d:'전깃불이 없던 시절, 밤에는 작은 호롱불 하나로 책을 읽고 바느질을 했어요.\n기름을 아끼느라 심지를 낮추면 방 안이 콩알만큼 밝았대요.'}],
+  games:[{type:'jegi',x:-28,z:11.5},{type:'gonggi',x:-38,z:20}]};
+defineEra('joseon',{build:buildJoseon,ext:extJoseon,life:LIFE_JOSEON});

@@ -1,7 +1,7 @@
 /* 고요 시간여행 · 엔진과 공통 코드. 시대별 맵은 time/eras/*.js (docs/time-upgrade.md 참고) */
 'use strict';
 const APP='time';
-const TIME_V='20261217b';
+const TIME_V='20261217c';
 const $=s=>document.querySelector(s);
 
 /* ================= utils ================= */
@@ -569,7 +569,14 @@ function eraBase(W,o){
 }
 function staffAt(W,x,z,face,o){const fx=-Math.sin(face),fz=-Math.cos(face);addStaff(W,Object.assign({x,z,face,ip:[x+fx*1.7,z+fz*1.7]},o));W.obs.push([x-.4,z-.4,x+.4,z+.4])}
 function mover(W,g,path,speed,o){o=o||{};W.group.add(g);let L=0;const seg=[];const open=o.ping||o.period;for(let i=0;i<path.length-(open?1:0);i++){const a=path[i],b=path[(i+1)%path.length];const l=Math.hypot(b[0]-a[0],b[1]-a[1]);seg.push({a,b,l,s:L});L+=l}
-  const m={g,seg,L,speed,ping:!!o.ping,off:o.off||0,y:o.y||0,wait:o.wait||0,period:o.period||0,dur:o.dur||0,bell:!!o.bell,wheels:[]};g.traverse(c=>{if(c.isMesh&&c.geometry.type==='CylinderGeometry'&&Math.abs(c.rotation.x-Math.PI/2)<.01)m.wheels.push(c)});W.movers.push(m);return m}
+  const m={g,seg,L,speed,ping:!!o.ping,off:o.off||0,y:o.y||0,wait:o.wait||0,period:o.period||0,dur:o.dur||0,bell:!!o.bell,wheels:[],ride:o.ride||null,stops:o.stops||null,dwell:o.dwell||0,atStop:-1};if(m.stops&&!m.ping){m.stops=m.stops.slice().sort((a,b)=>segS(seg,a[0],a[1])-segS(seg,b[0],b[1]));m.stopS=m.stops.map(p=>segS(seg,p[0],p[1]))}g.traverse(c=>{if(c.isMesh&&c.geometry.type==='CylinderGeometry'&&Math.abs(c.rotation.x-Math.PI/2)<.01)m.wheels.push(c)});W.movers.push(m);return m}
+/* 정류장 좌표를 경로 위 거리로 바꿔요 */
+function segS(seg,x,z){let best=0,bd=1e9;for(const q of seg){const dx=q.b[0]-q.a[0],dz=q.b[1]-q.a[1];const u=clamp(((x-q.a[0])*dx+(z-q.a[1])*dz)/(q.l*q.l||1),0,1);const d=Math.hypot(q.a[0]+dx*u-x,q.a[1]+dz*u-z);if(d<bd){bd=d;best=q.s+u*q.l}}return best}
+/* 정류장마다 dwell초 서는 순환 탈것: 모두의 시계가 같아서 다 같이 같은 자리에 서요. 출발·도착은 부드럽게 가감속해요. */
+function dwellS(m,now){const st=m.stopS,n=st.length,run=m.L/m.speed,T=run+n*m.dwell;let u=((now+m.off/m.speed)%T+T)%T;
+  for(let i=0;i<n;i++){const a=st[i],b=i+1<n?st[i+1]:st[0]+m.L,D=b-a,Tr=D/m.speed;if(u<m.dwell){m.atStop=i;m.next=i;return m.curS=a}u-=m.dwell;
+    if(u<Tr){m.atStop=-1;m.next=(i+1)%n;const ta=Math.min(2.2,Tr/3),v=D/(Tr-ta);const s=u<ta?.5*v*u*u/ta:u<Tr-ta?.5*v*ta+v*(u-ta):D-.5*v*(Tr-u)*(Tr-u)/ta;return m.curS=a+s}u-=Tr}
+  m.atStop=-1;return st[0]}
 function skylineRing(W,o){const t=tex(2048,256,(g,w,h)=>{g.clearRect(0,0,w,h);let x=0;while(x<w){const bw=30+rnd()*70,bh=(o.min||40)+rnd()*(o.max||150);g.fillStyle=o.col||'#1a2232';g.fillRect(x,h-bh,bw,bh);
     if(o.lit)for(let yy=h-bh+6;yy<h-4;yy+=9)for(let xx=x+4;xx<x+bw-4;xx+=7){if(rnd()<o.lit){g.fillStyle=pick(['rgba(255,214,150,.9)','rgba(220,235,255,.8)','rgba(255,190,120,.85)']);g.fillRect(xx,yy,3,4)}}
     if(o.neon&&rnd()<.3){g.fillStyle=pick(['#ff4a8a','#4af0ff','#ffd040','#7aff6a']);g.fillRect(x+4,h-bh+8,bw-8,6)}x+=bw+2}});t.wrapS=THREE.RepeatWrapping;t.repeat.set(3,1);
@@ -679,6 +686,8 @@ const ALL_MAPS={
 /* 시대별 맵 코드는 time/eras/<id>.js에 있고, 그 시대에 처음 들어갈 때 불러와요(ensureEra).
    각 파일은 defineEra(id,{build,ext})로 자기를 등록해요. core.js의 함수와 상수는 전역이라 시대 파일에서 그대로 써요. */
 const ERAS={},eraLoads={};
+/* 1단계부터 life.js·radio.js가 끼어드는 자리예요. build: 맵 지을 때(병합 전), map: 맵을 다 지은 뒤, tick: 매 프레임, pub: 내 상태 보내기 직전 */
+const HOOKS={build:[],map:[],tick:[],pub:[]};
 function defineEra(id,o){ERAS[id]=o}
 function ensureEra(id){if(ERAS[id])return Promise.resolve();if(eraLoads[id])return eraLoads[id];
   eraLoads[id]=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='time/eras/'+id+'.js?v='+TIME_V;sc.async=true;
@@ -877,7 +886,7 @@ function loadMap(id){
   if(world){disposeBatches(world);scene.remove(world.group);if(world.staff)world.staff.tag.remove()}
   rnd=mulberry32(id.length*977+13);
   const g=new THREE.Group();scene.add(g);P=g;
-  const W={id,group:g,seats:[],hits:[],obs:[],staff:null};MAPS[id].build(W);addInts(W);P=scene;world=W;
+  const W={id,group:g,seats:[],hits:[],obs:[],staff:null};MAPS[id].build(W);addInts(W);HOOKS.build.forEach(f=>f(W));P=scene;world=W;
   W.seats.forEach(s=>{s.ap=s.route[s.route.length-2]});
   setGrid(W.bounds||[-13,-10,13,11],W.cs);buildGrid(W.obs);camera.fov=W.cam.fov||40;camera.updateProjectionMatrix();
   g.traverse(o=>{if(!o.isMesh||o.userData.noShadow)return;const mt=o.material;if(!(mt&&(mt.isMeshStandardMaterial||mt.isMeshLambertMaterial)))return;o.receiveShadow=true;
@@ -887,12 +896,15 @@ function loadMap(id){
   player.g.position.set(W.door[0],0,W.door[1]);store.set('goyo-time-map',id);player.g.rotation.y=0;player.face=0;myLight.intensity=0;
   hovered=null;infoTag.hidden=true;
   setOverview(true);if(sndOn)startSound();
+  HOOKS.map.forEach(f=>f(W));
 }
 
 /* ================= remote peers ================= */
 let room=null,connected=false;
 const remotes=new Map();
-const STATES=new Set(['stand','walk','idle','gaze','relax','stretch','sip','sipStand','rod','cast','reel','hold']);
+const STATES=new Set(['stand','walk','idle','gaze','relax','stretch','sip','sipStand','rod','cast','reel','hold','ride','toss','eat','kick','hop','crouch','hoop','slam']);
+/* 서서 하는 동작은 남들 화면에도 그대로 보여요(놀이, 군것질) */
+const STAND_ST=new Set(['sipStand','toss','kick','hop','crouch','hoop','slam']);
 function cleanName(s){return typeof s==='string'?s.replace(/[\u0000-\u001f​-‏‪-‮]/g,'').slice(0,12)||'이름 없음':'이름 없음'}
 function validColor(n,list){return Number.isInteger(n)&&n>=0&&n<=0xffffff?n:list[0]}
 function syncRemotes(peers){
@@ -923,12 +935,14 @@ function remoteTick(r,dt){
   const pr=r.pres,s=seatOf(pr.seat),av=r.av,pos=av.g.position;
   let tx,tz,sitting=false;
   if(s&&!pr.walk&&s.occ===r){tx=s.x;tz=s.z;sitting=true}
-  else{tx=Number.isFinite(pr.x)?clampX(pr.x):pos.x;tz=Number.isFinite(pr.z)?clampZ(pr.z):pos.z}
+  else{const rr=pr.st==='ride';tx=Number.isFinite(pr.x)?(rr?clamp(pr.x,GX0-30,GX0+GW*CS+30):clampX(pr.x)):pos.x;tz=Number.isFinite(pr.z)?(rr?clamp(pr.z,GZ0-30,GZ0+GH*CS+30):clampZ(pr.z)):pos.z}
   const dx=tx-pos.x,dz=tz-pos.z,dist=Math.hypot(dx,dz);
-  if(dist>8){pos.x=tx;pos.z=tz}else{const k=1-Math.exp(-dt*7);pos.x+=dx*k;pos.z+=dz*k}
+  if(dist>8){pos.x=tx;pos.z=tz}else{const k=1-Math.exp(-dt*(pr.st==='ride'?14:7));pos.x+=dx*k;pos.z+=dz*k}
+  if(pr.st==='ride'){pos.y=Number.isFinite(pr.ry)?clamp(pr.ry,0,3):0;av.kind='idle';av.sitY=.55;av.sitting=true;av.lying=false;if(Number.isFinite(pr.rf))av.face=pr.rf;av.g.visible=!pr.rh;placeGift(av,null);setLevel(av,Number.isFinite(pr.lvl)?pr.lvl:1);remoteFx(r);return}
+  if(pos.y||!av.g.visible){pos.y=0;av.g.visible=true}
   if(sitting&&dist<.15){av.sitY=s.hipsY;av.face=s.face;av.kind=STATES.has(pr.st)&&pr.st!=='walk'&&pr.st!=='stand'?pr.st:'idle'}
   else if(dist>.04){av.kind='walk';av.face=Math.atan2(-dx,-dz)}
-  else av.kind=pr.st==='sipStand'?'sipStand':'stand';
+  else av.kind=STAND_ST.has(pr.st)?pr.st:'stand';
   av.sitting=sitting&&dist<.15;av.lying=false;
   placeGift(av,sitting&&dist<.15?s:null);setLevel(av,Number.isFinite(pr.lvl)?pr.lvl:1);remoteFx(r);
 }
@@ -1081,7 +1095,7 @@ let focusSince=null,lastPub='';
 function pub(){
   if(!room)return;
   const pr={v:1,app:APP,name:me.name,emo:fx.emo||null,kite:fx.kite||null,ch:fx.cheer||null,top:me.top,hair:me.hair,map:curMap,seat:player.seat?player.seat.id:player.target?player.target.id:null,
-    walk:!player.seat,x:+player.g.position.x.toFixed(2),z:+player.g.position.z.toFixed(2),st:player.kind,since:player.seat?sitSince:null,at:mySeatAt,gift:me.gift||null,lvl:me.gift?+sipLevel().toFixed(2):null};
+    walk:!player.seat,x:+player.g.position.x.toFixed(2),z:+player.g.position.z.toFixed(2),st:player.kind,since:player.seat?sitSince:null,at:mySeatAt,gift:me.gift||null,lvl:me.gift?+sipLevel().toFixed(2):null};HOOKS.pub.forEach(f=>f(pr));
   const s=JSON.stringify(pr);if(s===lastPub)return;lastPub=s;
   room.presence(pr).catch(()=>{});
 }
@@ -1247,20 +1261,21 @@ async function keepAwake(on){try{if(on&&'wakeLock' in navigator&&!wakeLock){wake
 let actx=null;
 function ensureAudio(){if(!actx){try{actx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){return null}}if(actx.state==='suspended')actx.resume();return actx}
 const SOUNDS={off:'소리 끄기',amb:'풍경 소리',music:'시대 음악',both:'풍경 + 음악'};
-let snd=store.get('goyo-time-sound',{kind:'both',vol:60});if(!SOUNDS[snd.kind]||snd.kind==='off')snd.kind='both';
+let snd=store.get('goyo-time-sound',{kind:'both',vol:60,mvol:60});if(!SOUNDS[snd.kind]||snd.kind==='off')snd.kind='both';if(!Number.isFinite(snd.mvol))snd.mvol=snd.vol;
 let sndOn=false,sndNodes=null,master=null,brownBuf=null;
 function noiseBuf(c){if(brownBuf)return brownBuf;const len=c.sampleRate*4,buf=c.createBuffer(2,len,c.sampleRate);for(let ch=0;ch<2;ch++){const d=buf.getChannelData(ch);let last=0;for(let i=0;i<len;i++){const w=Math.random()*2-1;last=(last+.03*w)/1.03;d[i]=last*3}}return brownBuf=buf}
-function stopSound(){if(!sndNodes)return;const n=sndNodes,c=actx;n.g.gain.setTargetAtTime(0,c.currentTime,.25);n.ivs.forEach(clearInterval);setTimeout(()=>{n.srcs.forEach(x=>{try{x.stop()}catch(e){}})},900);sndNodes=null}
-const soundBtn=$('#soundBtn'),soundPop=$('#soundPop'),soundLbl=$('#soundLbl'),volIn=$('#vol');
+function stopSound(){if(!sndNodes)return;const n=sndNodes,c=actx;n.out.gain.setTargetAtTime(0,c.currentTime,.25);if(typeof radioStop==='function')radioStop();n.ivs.forEach(clearInterval);setTimeout(()=>{n.srcs.forEach(x=>{try{x.stop()}catch(e){}})},900);sndNodes=null}
+const soundBtn=$('#soundBtn'),soundPop=$('#soundPop'),soundLbl=$('#soundLbl'),volIn=$('#vol'),mvolIn=$('#mvol');
 function renderSound(){
   soundBtn.setAttribute('aria-pressed',String(sndOn));soundLbl.textContent=sndOn?SOUNDS[snd.kind]:'소리 꺼짐';
   soundPop.querySelectorAll('[data-s]').forEach(b=>b.setAttribute('aria-pressed',String(sndOn?b.dataset.s===snd.kind:b.dataset.s==='off')));
-  volIn.value=snd.vol;
+  volIn.value=snd.vol;mvolIn.value=snd.mvol;
 }
 soundBtn.addEventListener('click',e=>{e.stopPropagation();soundPop.hidden=!soundPop.hidden;soundBtn.setAttribute('aria-expanded',String(!soundPop.hidden))});
 soundPop.querySelectorAll('[data-s]').forEach(b=>b.addEventListener('click',()=>{
   const k=b.dataset.s;sfxOK=k!=='off';store.set('goyo-time-sfx',sfxOK);if(k==='off'){sndOn=false;stopSound()}else{snd.kind=k;sndOn=true;startSound()}store.set('goyo-time-sound',snd);renderSound()}));
-volIn.addEventListener('input',()=>{snd.vol=+volIn.value;store.set('goyo-time-sound',snd);if(master&&actx)master.gain.setTargetAtTime(snd.vol/100*.6,actx.currentTime,.05)});
+volIn.addEventListener('input',()=>{snd.vol=+volIn.value;store.set('goyo-time-sound',snd);if(sndNodes&&actx)sndNodes.g.gain.setTargetAtTime(snd.vol/100,actx.currentTime,.05)});
+mvolIn.addEventListener('input',()=>{snd.mvol=+mvolIn.value;store.set('goyo-time-sound',snd);if(sndNodes&&actx)sndNodes.mg.gain.setTargetAtTime(snd.mvol/100,actx.currentTime,.05)});
 document.addEventListener('click',e=>{if(!soundPop.hidden&&!soundPop.contains(e.target)&&e.target!==soundBtn){soundPop.hidden=true;soundBtn.setAttribute('aria-expanded','false')}});
 renderSound();
 function chime(){const c=actx;if(!c)return;[659.25,987.77,1318.5].forEach((f,i)=>{const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=f;const t0=c.currentTime+i*.2;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(.16,t0+.02);g.gain.exponentialRampToValueAtTime(.0001,t0+1.8);o.connect(g).connect(c.destination);o.start(t0);o.stop(t0+1.9)})}
@@ -1353,7 +1368,8 @@ function eraTick(dt,t){
   W.movers.forEach(m=>{if(m.period){const ph=(now+m.off)%m.period;if(ph>m.dur){m.g.visible=false;return}m.g.visible=true;pathPos(m.seg,m.L,ph/m.dur*m.L,PP)}
     else if(m.ping){const T=m.L/m.speed,cyc=2*(T+m.wait),u=(now+m.off)%cyc;let s,dir=1;if(u<m.wait)s=0;else if(u<m.wait+T)s=(u-m.wait)*m.speed;else if(u<2*m.wait+T){s=m.L;dir=-1}else{s=m.L-(u-2*m.wait-T)*m.speed;dir=-1}
       const q=m.seg[0];PP.x=q.a[0]+(q.b[0]-q.a[0])*s/m.L;PP.z=q.a[1]+(q.b[1]-q.a[1])*s/m.L;PP.dx=(q.b[0]-q.a[0])*dir;PP.dz=(q.b[1]-q.a[1])*dir;
-      const moving=(u>m.wait&&u<m.wait+T)||(u>2*m.wait+T);if(moving&&!m.wasMoving&&m.bell)eraSfx('bell',m.g.position);m.wasMoving=moving}
+      const moving=(u>m.wait&&u<m.wait+T)||(u>2*m.wait+T);m.atStop=u<m.wait?0:(u>m.wait+T&&u<2*m.wait+T)?1:-1;m.dir=dir;if(moving&&!m.wasMoving&&m.bell)eraSfx('bell',m.g.position);m.wasMoving=moving}
+    else if(m.stopS)pathPos(m.seg,m.L,dwellS(m,now),PP);
     else pathPos(m.seg,m.L,now*m.speed+m.off,PP);
     m.g.position.set(PP.x,m.y,PP.z);m.g.rotation.y=Math.atan2(-PP.dz,PP.dx)});
   const cp=camera.position;
@@ -1384,6 +1400,7 @@ const ERA_SND={
   y70:{bed:['wind',.18],ev:['cicadas','birds'],mus:'trot',amb:'매미 소리',musN:'라디오 가요'},
   y80:{bed:['city',.25],ev:['crickets'],mus:'citypop',amb:'저녁 동네 소리',musN:'시티팝'},
   y90:{bed:['city',.3],ev:['birds'],mus:'ep',amb:'하굣길 소리',musN:'전자피아노 발라드'},
+  y00d:{bed:['city',.2],ev:['birds'],amb:'봄날 단지 소리'},
   y00:{bed:['city',.38],ev:['cheer'],mus:'ballad',amb:'거리 응원 소리',musN:'밤거리 피아노'}
 };
 function eraSfx(kind,pos){const c=actx;if(!c||!sndOn||!sndNodes||(snd.kind==='music'))return;const d=pos?pos.distanceTo(player.g.position):0;const v=Math.max(.15,1-d/45);const t0=c.currentTime;
@@ -1399,8 +1416,9 @@ function noiseSrc(c){const s=c.createBufferSource();s.buffer=noiseBuf(c);s.loop=
 const whiteBufs={};function whiteBuf(c){if(whiteBufs.w)return whiteBufs.w;const len=c.sampleRate*2,b=c.createBuffer(1,len,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;return whiteBufs.w=b}
 function startSound(){
   const c=ensureAudio();if(!c)return;stopSound();const prof=ERA_SND[curMap]||ERA_SND.joseon;
-  if(!master){master=c.createGain();master.connect(c.destination)}master.gain.setTargetAtTime(snd.vol/100*.7,c.currentTime,.1);
-  const g=c.createGain();g.gain.value=0;g.connect(master);const srcs=[],ivs=[];const amb=snd.kind==='amb'||snd.kind==='both',mus=snd.kind==='music'||snd.kind==='both';
+  if(!master){master=c.createGain();master.connect(c.destination)}master.gain.setTargetAtTime(.7,c.currentTime,.1);
+  const out=c.createGain();out.gain.value=0;out.connect(master);
+  const g=c.createGain();g.gain.value=snd.vol/100;g.connect(out);const mg=c.createGain();mg.gain.value=snd.mvol/100;mg.connect(out);const srcs=[],ivs=[];const amb=snd.kind==='amb'||snd.kind==='both',mus=snd.kind==='music'||snd.kind==='both';
   if(amb){
     const [bt,bv]=prof.bed;const src=noiseSrc(c);const f=c.createBiquadFilter(),sg=c.createGain(),lfo=c.createOscillator(),lg=c.createGain();lfo.connect(lg).connect(sg.gain);
     if(bt==='wind'){f.type='bandpass';f.frequency.value=420;f.Q.value=.6;lfo.frequency.value=.07;lg.gain.value=bv*.6}else{f.type='lowpass';f.frequency.value=260;lfo.frequency.value=.03;lg.gain.value=bv*.2}
@@ -1418,23 +1436,9 @@ function startSound(){
         ivs.push(setInterval(()=>{if(world&&world.cheering)chant(c.currentTime+.05)},3200))}
     });
   }
-  if(mus){const bus=c.createGain();bus.gain.value=amb?.55:.85;const dl=c.createDelay(1);dl.delayTime.value=.33;const fb=c.createGain();fb.gain.value=.28;const dlf=c.createBiquadFilter();dlf.type='lowpass';dlf.frequency.value=1800;bus.connect(g);bus.connect(dl);dl.connect(dlf).connect(fb).connect(dl);fb.connect(g);
-    const tone=(f,tt,dur,type,vol,att)=>{const o=c.createOscillator(),og=c.createGain();o.type=type||'sine';o.frequency.value=f;og.gain.setValueAtTime(.0001,tt);og.gain.linearRampToValueAtTime(vol,tt+(att||.008));og.gain.exponentialRampToValueAtTime(.0001,tt+dur);o.connect(og).connect(bus);o.start(tt);o.stop(tt+dur+.05);return o};
-    const pluck=(f,tt,dur,vol)=>{const o=tone(f,tt,dur,'triangle',vol);const v=c.createOscillator(),vg=c.createGain();v.frequency.value=5.2;vg.gain.setValueAtTime(0,tt);vg.gain.linearRampToValueAtTime(f*.012,tt+.6);v.connect(vg).connect(o.frequency);v.start(tt);v.stop(tt+dur);tone(f*2,tt,dur*.4,'sine',vol*.25)};
-    const ep=(f,tt,dur,vol)=>{tone(f,tt,dur,'sine',vol,.01);tone(f*2,tt,dur*.5,'sine',vol*.18,.005);tone(f*3.01,tt,.25,'sine',vol*.08,.003)};
-    const pad=(fs,tt,dur,vol)=>fs.forEach(f=>{const o=c.createOscillator(),og=c.createGain(),lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1000;o.type='sawtooth';o.frequency.value=f;o.detune.value=(Math.random()-.5)*12;og.gain.setValueAtTime(.0001,tt);og.gain.linearRampToValueAtTime(vol,tt+.8);og.gain.linearRampToValueAtTime(vol*.8,tt+dur-.6);og.gain.linearRampToValueAtTime(.0001,tt+dur);o.connect(lp).connect(og).connect(bus);o.start(tt);o.stop(tt+dur+.05)});
-    const N=m=>440*Math.pow(2,(m-69)/12);let step=0;const k=prof.mus;
-    const play=()=>{const t0=c.currentTime+.05;
-      if(k==='gayageum'){const sc=[62,64,67,69,71,74,76];for(let i=0;i<4;i++){if(Math.random()<.3)continue;const tt=t0+i*.9+Math.random()*.1;pluck(N(pick(sc)),tt,2.6,.08)}if(step%2===0)tone(N(50),t0,3.4,'sine',.05,.3)}
-      else if(k==='musicbox'){const ch=[[55,67,71,74],[50,66,69,72],[52,67,71,76],[50,66,69,74]][step%4];const b=.52;tone(N(ch[0]),t0,1.2,'sine',.08);[1,2].forEach(i=>[ch[1],ch[2]].forEach(n=>tone(N(n),t0+i*b,.5,'sine',.03)));for(let i=0;i<3;i++){if(Math.random()<.25)continue;const n=pick(ch.slice(1))+12+(Math.random()<.3?2:0);tone(N(n),t0+i*b,1.4,'sine',.05);tone(N(n)*4,t0+i*b,.25,'sine',.012)}}
-      else if(k==='trot'){const ch=[[57,64,69,72],[52,59,64,68],[53,60,65,69],[52,59,64,68]][step%4];const b=.42;for(let i=0;i<4;i++){tone(N(i%2?ch[0]-5:ch[0]-12),t0+i*b*2,.6,'triangle',.08);tone(N(ch[2]),t0+(i*2+1)*b,.25,'sine',.03);tone(N(ch[3]),t0+(i*2+1)*b,.25,'sine',.025)}
-        const sc=[69,72,74,76,79,81];let tt=t0;for(let i=0;i<5;i++){const d=pick([.84,.42,1.26]);if(tt+d>t0+3.3)break;pluck(N(pick(sc)),tt,d*1.4,.05);tt+=d}}
-      else if(k==='citypop'){const ch=[[53,57,60,64],[52,55,59,62],[50,53,57,60],[48,52,55,59]][step%4];pad(ch.map(n=>N(n+12)),t0,3.4,.012);[0,.75,1.5,2.25,2.6].forEach((d,i)=>tone(N(ch[0]-12+(i===3?7:0)),t0+d,.35,'sine',.09));for(let i=0;i<3;i++)if(Math.random()<.6)ep(N(pick(ch)+24),t0+.4+i*1.1,1.2,.035)}
-      else if(k==='ep'){const ch=[[48,55,60,64],[47,55,59,62],[45,52,57,60],[41,53,57,60]][step%4];ch.slice(1).forEach((n,i)=>ep(N(n+12),t0+i*.04,3,.04));ep(N(ch[0]),t0,3,.06);for(let i=0;i<4;i++)if(Math.random()<.55)ep(N(pick([72,74,76,79,81])),t0+.85*i,1.2,.03)}
-      else{const ch=[[45,57,60,64],[41,53,57,60],[48,55,60,64],[43,55,59,62]][step%4];tone(N(ch[0]),t0,3.2,'triangle',.07,.01);[1,2,3,2,1,2,3,2].forEach((ix,i)=>tone(N(ch[ix]+12),t0+i*.42,1.2,'triangle',.035,.005));if(Math.random()<.7)tone(N(pick([72,74,76,79])),t0+.84,2,'sine',.04)}
-      step++};
-    play();ivs.push(setInterval(play,3400))}
-  g.gain.setTargetAtTime(.85,c.currentTime,.4);sndNodes={g,srcs,ivs};
+  /* 음악은 radio.js가 맡아요(시대 라디오/전축). 풍경 소리와 따로 크기를 조절해요. */
+  if(mus&&typeof radioStart==='function')radioStart(c,mg,ivs);
+  out.gain.setTargetAtTime(.85,c.currentTime,.4);sndNodes={g,mg,out,srcs,ivs};
 }
 
 /* ================= film look: per-era post processing ================= */
@@ -1623,7 +1627,7 @@ function frame(now){
   remotes.forEach(r=>{remoteTick(r,dt);animate(r.av,dt,t)});
   if(world){ringT+=dt;const pulse=.4+Math.sin(ringT*2.4)*.15;world.seats.forEach(s=>{if(s.ring.visible&&s!==hovered&&player.target!==s)s.ring.material.opacity=pulse})}
   camTick(dt);
-  staffTick(dt,t);eraTick(dt,t);extrasTick(dt,t);
+  staffTick(dt,t);eraTick(dt,t);extrasTick(dt,t);for(const f of HOOKS.tick)f(dt,t,now);
   remotes.forEach(r=>place(r.tag,r.av.head,.6));
   if(curMap)place(meTag,player.head,.62);else meTag.hidden=true;
   if(hovered){anchor.position.set(hovered.x,2.3,hovered.z);place(infoTag,anchor,0)}

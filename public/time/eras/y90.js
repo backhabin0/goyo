@@ -50,4 +50,11 @@ function extY90(W){W.bounds=[-46,-30,62,42];
   tent(W,44,10,-Math.PI/2,0xe07020);[42,44,46].forEach(z=>{});
   {const loopE=[[22,6],[50,6],[50,36],[22,36]];for(let i=0;i<3;i++)npc(W,{x:0,z:0,top:i%2?0x2a3a5a:0xf4f4f4,pants:0x2a3a5a,bag:pick([0xc02020,0x2a6aa0]),scale:.82,path:loopE,speed:1+rnd()*.3})}
   bench(W,40,18,Math.PI/2,{n:2});bench(W,40,28,Math.PI/2,{n:2});ground(20,4,56,40,'paving',3,.011);}
-defineEra('y90',{build:buildY90,ext:extY90});
+/* 1단계: 동네의 하루 (사 먹기, 놀이, 추억 쪽지, 동네 사람들 대사, 장수 소리, 틀어 두기 시간대·날씨) */
+const LIFE_Y90={tod:'day',weather:['clear','clear','rain'],
+  lines:['야, 오락실 갈래?','삐삐 쳤는데 왜 연락이 없어?','떡볶이 오백 원어치만요!','내일 받아쓰기 시험이래.','문방구에 새 딱지 들어왔어!','공중전화 카드 남은 거 있어?','학원 늦겠다, 빨리 가자.'],
+  peddlers:[{k:'egg',cap:'"계란이 왔어요, 계란~" 확성기 단 트럭이 천천히 지나가요.'},{k:'gomul',cap:'"고물 삽니다~ 고장 난 냉장고, 세탁기 삽니다~" 확성기 소리가 멀어져요.'},{k:'muk',cap:'"찹쌀떡~ 메밀묵~" 해 진 길에 밤 장수 목소리가 들려요.'}],
+  snacks:[{x:-3.6,z:12,ry:1.5707963267948966,name:'컵떡볶이',price:'300원',k:'cup',stall:'table',cloth:0xf0c8b8,say:'떡볶이 한 컵이요!'},{x:3.8,z:22,ry:-1.5707963267948966,name:'핫도그',price:'500원',k:'hotdog',stall:'cart',col:0xd84a3a,awn:0xf4f0e8,say:'핫도그 하나요, 설탕 묻혀서!'}],
+  memos:[{k:'pager',x:3.8,z:12.5,ry:-1.5707963267948966,t:'삐삐',d:'허리춤의 삐삐가 울리면 화면에 뜬 번호를 보고 공중전화로 달려갔어요. 8282는 빨리빨리, 1004는 천사라는 뜻이었지요.\n음성 사서함에 남긴 목소리를 몇 번이고 다시 들었대요.'},{k:'cassette',x:-3.8,z:33,ry:1.5707963267948966,t:'휴대용 카세트',d:'이어폰 한쪽씩 나눠 끼고 같은 노래를 들으며 하굣길을 걸었어요.\n건전지가 닳으면 노래가 점점 느려져서, 다들 그 소리를 기억한대요.'}],
+  games:[{type:'ddakji',x:-10,z:-15},{type:'gonggi',x:-3,z:-20},{type:'band',x:6,z:-19,ry:0}]};
+defineEra('y90',{build:buildY90,ext:extY90,life:LIFE_Y90});

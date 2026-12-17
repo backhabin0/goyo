@@ -67,7 +67,7 @@ function buildY60(W){W_cur=W;
   for(let i=0;i<3;i++)npc(W,{x:0,z:0,top:pick([0xe0b8a0,0xa0b0c8,0xe8d8a0]),hat:'bun',skirt:pick([0x4a4a6a,0x6a4a4a]),long:false,path:i%2?al.slice().reverse():al,speed:.8});
   const kidLoop=[[-1.8,6],[1.8,6],[1.8,-2],[-1.8,-2]];for(let i=0;i<3;i++){const n=npc(W,{x:0,z:0,top:pick([0xe8e0d0,0xc85a4a,0x4a6a9a]),scale:.7,path:kidLoop,speed:1.6});const hp=mesh(geo('hoop',()=>new THREE.TorusGeometry(.42,.03,6,24)),mat(0x8a8a8a,.4,.7),.5,.42,-.4,n.av.g);hp.rotation.y=Math.PI/2;n.hoop=hp}
   [[12,10.5],[13.4,10.5]].forEach(([x,z])=>npc(W,{x,z,top:pick([0xf0d0d8,0xe8e0a0]),hat:'bun',skirt:0x3a4a6a,scale:.72,kind:'cheer',face:Math.PI}));
-  mover(W,handcart(),[[2.2,34],[2.2,-16],[-2.2,-16],[-2.2,34]],.7,{off:20});
+  mover(W,handcart(),[[2.2,34],[2.2,-16],[-2.2,-16],[-2.2,34]],.7,{off:20,stops:[[0,-16,'골목 꼭대기'],[0,34,'골목 어귀']],dwell:8,ride:{name:'리어카',seat:[0,.34,0],r:2.8,camR:7,hello:'리어카 짐칸에 살짝 올라탔어요. 골목 끝에 서면 E로 내려요'}});
   W.tvs=tvs;W.tick=(dt,t)=>{W.barber.offset.y-=dt*.4;if(Math.floor(t*10)!==W._tv){W._tv=Math.floor(t*10);drawTV(tvs[0],'static',t);drawTV(tvs[1],W._tvMode!==undefined?tvModes[W._tvMode]:(Math.floor(t/12)%2?'bars':'show'),t)}W.laundry.forEach((c,i)=>{c.rotation.x=Math.sin(t*1.3+i)*.12})};
 }
 function theater(W,x,z,ry){const g=bld(W,x,z,12,10,8,ry,{fac:{wall:'#d8ccb4',style:'tile',floors:2,cols:3},shop:true,shopCol:'#3a2a2a',roof:'parapet',sign:{text:'동네 극장',bg:'#c02020',fg:'#fff',h:.9,y:2.9}});
@@ -84,4 +84,11 @@ function extY60(W){W.bounds=[-46,-24,52,52];
   /* movie theater + south alley */
   theater(W,-20,32,Math.PI/2);ground(-4,36,4,52,'concrete',4,.012);house60(W,-10,44,Math.PI/2,{smoke:true,lit:.5});house60(W,10,44,-Math.PI/2,{lit:.5});house60(W,20,26,-Math.PI/2,{smoke:true});
   for(let i=0;i<2;i++)npc(W,{x:-14+i,z:30+i*1.5,face:Math.PI/2,top:pick([0xd8d0c0,0x6a7a8a]),kind:'stand'});stepSeat(W,-13.6,35.4,-Math.PI/2,.45);}
-defineEra('y60',{build:buildY60,ext:extY60});
+/* 1단계: 동네의 하루 (사 먹기, 놀이, 추억 쪽지, 동네 사람들 대사, 장수 소리, 틀어 두기 시간대·날씨) */
+const LIFE_Y60={tod:'dusk',weather:['clear','clear','snow','fog'],
+  lines:['얘야, 해 떨어지기 전에 들어와라.','연탄 갈 시간이네.','만화방에 새 책 들어왔대.','전파사 텔레비전 앞에 사람이 바글바글하더라.','우리 집도 언젠가 텔레비전 들여놔야지.','펌프 물이 참 시원해.','밥 먹고 가라! 숟가락 하나 더 놓으면 돼.','골목 끝 구멍가게 할머니 눈깔사탕이 제일이야.'],
+  peddlers:[{k:'yeot',cap:'철컥철컥, 엿장수 가위 소리가 골목을 돌아요. 빈 병이나 고물 가져오면 엿으로 바꿔 줘요.'},{k:'tofu',cap:'딸랑딸랑, 두부 장수 종소리가 골목을 내려가요.'},{k:'muk',cap:'"찹쌀떡~ 메밀묵~" 어둑해진 골목에 밤 장수 목소리가 들려요.'}],
+  snacks:[{x:-3.2,z:1.5,ry:1.5707963267948966,name:'아이스께끼',price:'5원',k:'icebar',stall:'box',col:0x3a7ac8,say:'아이스께끼 하나요!'},{x:3.4,z:30,ry:-1.5707963267948966,name:'번데기',price:'10원',k:'beondegi',stall:'cart',col:0x6a7a4a,awn:0xf0e8d0,say:'번데기 한 컵 주세요!'}],
+  memos:[{k:'tv',x:-3.4,z:26,ry:1.5707963267948966,t:'흑백 텔레비전',d:'동네에 텔레비전이 있는 집은 몇 집 안 됐어요. 저녁이면 그 집 마루에 아이들이 빼곡히 앉았어요.\n화면이 지직거리면 누군가 안테나를 붙잡고 서 있어야 했대요.'},{k:'yeontan',x:3.4,z:-12,ry:-1.5707963267948966,t:'연탄',d:'구멍 뚫린 까만 연탄 한 장이 하룻밤 방을 데웠어요. 꺼지지 않게 시간 맞춰 갈아 주는 게 큰일이었어요.\n다 탄 하얀 연탄재는 눈 온 날 언덕길에 깨뜨려 뿌렸대요.'}],
+  games:[{type:'ddakji',x:14,z:-2},{type:'marble',x:-15,z:8},{type:'jegi',x:.5,z:24}]};
+defineEra('y60',{build:buildY60,ext:extY60,life:LIFE_Y60});
