@@ -1,7 +1,7 @@
 /* 고요 시간여행 · 엔진과 공통 코드. 시대별 맵은 time/eras/*.js (docs/time-upgrade.md 참고) */
 'use strict';
 const APP='time';
-const TIME_V='20261217';
+const TIME_V='20261217b';
 const $=s=>document.querySelector(s);
 
 /* ================= utils ================= */
@@ -36,6 +36,157 @@ const sun=new THREE.DirectionalLight(0xffffff,.4);scene.add(sun);
 const fill=new THREE.DirectionalLight(0xffffff,.3);scene.add(fill);
 sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-20,right:20,top:20,bottom:-20,near:1,far:110});sun.shadow.bias=-.0005;sun.shadow.normalBias=.03;scene.add(sun.target);
 const myLight=new THREE.PointLight(0xffc98a,0,4.2);scene.add(myLight);
+/* ================= 성능: 정적 병합 · 아바타 인스턴싱 · 화질 자동 조절 =================
+   보이는 모습은 그대로 두고 드로우콜만 줄여요.
+   - 정적 병합: 맵(W.group)과 탈것(mover) 안에서 움직이지 않는 메시를 재질별로 한 덩어리로 합쳐요.
+     텍스처 없는 재질은 색만 다르면 정점 색으로 구워서 한 재질로 합쳐요(셰이더 계산은 예전과 같아요).
+   - 원래 메시는 "고스트"로 남아요. 렌더링 레이어만 31번으로 옮겨 그려지지 않을 뿐, 클릭(raycast)·좌석·
+     상호작용 코드에서는 예전 그대로 보여요. 매 프레임 고스트를 살펴서 움직이거나, 보이기/숨기기가 바뀌거나,
+     재질·지오메트리가 바뀌면 그 메시만 덩어리에서 빼고 원래대로 그려요. 그래서 시대 코드를 몰라도 안전해요.
+   - 아바타 인스턴싱: 사람(플레이어·NPC·직원·다른 사람) 몸 부품을 모양·재질별로 InstancedMesh 하나에 모아 그려요.
+     부품 메시는 고스트로 남고, 매 프레임 그 위치와 색을 인스턴스에 복사해요(애니메이션·옷 색 바꾸기 그대로 동작).
+   - ?nomerge=1 로 열면 병합과 인스턴싱을 끄고 예전 방식으로 그려요(비교용). */
+const GHOST_MASK=1<<31;
+const PERF={merge:!/[?&]nomerge=1\b/.test(location.search),
+  mobile:matchMedia('(pointer:coarse)').matches||/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)};
+PERF.inst=PERF.merge;
+const _pm=new THREE.Matrix4(),_pinv=new THREE.Matrix4(),_pn=new THREE.Matrix3(),_pc=new THREE.Color();
+function ghost(o){if(o.userData.ghostMask===undefined)o.userData.ghostMask=o.layers.mask;o.layers.mask=GHOST_MASK}
+function unghost(o){if(o.userData.ghostMask!==undefined){o.layers.mask=o.userData.ghostMask;delete o.userData.ghostMask}}
+const SIG_KEYS=['type','roughness','metalness','side','flatShading','transparent','opacity','alphaTest','depthTest','depthWrite','fog','toneMapped','wireframe',
+  'polygonOffset','polygonOffsetFactor','polygonOffsetUnits','emissiveIntensity','blending','colorWrite','dithering','shininess','reflectivity','envMapIntensity','visible','vertexColors'];
+const TEX_KEYS=['map','emissiveMap','normalMap','roughnessMap','metalnessMap','alphaMap','aoMap','lightMap','bumpMap','envMap','specularMap','displacementMap'];
+/* 색(color)을 뺀 재질 성질. 같으면 정점 색이나 인스턴스 색으로 합칠 수 있어요. */
+function matSig(m){let s='';for(const k of SIG_KEYS){const v=m[k];if(v!==undefined)s+=v+';'}
+  if(m.emissive)s+='e'+m.emissive.r+','+m.emissive.g+','+m.emissive.b+';';if(m.specular)s+='s'+m.specular.getHex()+';';
+  for(const k of TEX_KEYS)if(m[k])s+=k+m[k].uuid+';';return s}
+function matState(m){return m.color?m.color.r+','+m.color.g+','+m.color.b+'|'+matSig(m):matSig(m)}
+const OBC=THREE.Material.prototype.onBeforeCompile,OBR=THREE.Object3D.prototype.onBeforeRender;
+function plainMesh(o){
+  if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||o.userData.batch||o.userData.dyn||o.onBeforeRender!==OBR)return false;
+  const m=o.material;if(!m)return false;if(Array.isArray(m)){if(!o.geometry||!o.geometry.groups.length||!m.every(okMat))return false}else if(!okMat(m))return false;
+  const g=o.geometry;if(!g||!g.isBufferGeometry||!g.attributes.position||g.morphAttributes.position||g.drawRange.start!==0||g.drawRange.count!==Infinity)return false;
+  return true}
+function okMat(m){return !!m&&!m.isShaderMaterial&&!m.transparent&&m.visible&&m.onBeforeCompile===OBC&&!m.aoMap&&!m.lightMap}
+/* 색만 다른 재질은 정점 색으로 합쳐요. 텍스처가 있어도 같은 텍스처면 합칠 수 있어요(텍셀 × 재질 색 × 정점 색 = 예전과 같은 값) */
+function combinable(m){return !Array.isArray(m)&&!!m.color&&(m.isMeshStandardMaterial||m.isMeshLambertMaterial||m.isMeshBasicMaterial||m.isMeshPhongMaterial)}
+const hasTex=m=>TEX_KEYS.some(k=>m[k]);
+
+/* ---- 정적 병합 ---- */
+const liveMats=new WeakSet(); // 실행 중에 성질이 바뀐 재질: 정점 색으로 굽지 않고 재질을 같이 써요
+function visibleTo(o,root){for(let x=o;x!==root;x=x.parent){if(!x||!x.visible)return false}return true}
+function batchKey(it){const o=it.o,m=it.mat;const c=combinable(m)&&!liveMats.has(m);it.comb=c;
+  return (c?'C'+matSig(m):'M'+m.uuid+(m.vertexColors&&it.geo.attributes.color?'v':''))+'|'+(o.castShadow?1:0)+(o.receiveShadow?1:0)+'|'+o.renderOrder+'|'+(it.cell||'')}
+/* 맵 덩어리는 cell(m) 크기 칸으로 나눠서, 화면·그림자 밖의 칸은 통째로 건너뛰게 해요 */
+const CHUNK=+(new URLSearchParams(location.search).get('chunk')||0);
+function cellOf(it,size){if(!it.geo.boundingSphere)it.geo.computeBoundingSphere();const c=it.geo.boundingSphere.center,e=it.rel.elements;const x=e[0]*c.x+e[4]*c.y+e[8]*c.z+e[12],z=e[2]*c.x+e[6]*c.y+e[10]*c.z+e[14];return Math.floor(x/size)+','+Math.floor(z/size)}
+function batchRoot(W,root,skip,cell){
+  root.updateMatrixWorld(true);_pinv.copy(root.matrixWorld).invert();const R={root,map:new Map(),list:[],cell:cell||0};
+  const walk=o=>{if(skip.has(o)||!o.visible)return;if(o!==root&&plainMesh(o)){
+      const g=o.geometry,rel=new THREE.Matrix4().multiplyMatrices(_pinv,o.matrixWorld);
+      /* 여러 재질 메시(건물 정면 등)는 지오메트리 그룹마다 따로 그 재질 덩어리에 넣어요 */
+      const parts=Array.isArray(o.material)?g.groups.filter(q=>o.material[q.materialIndex]).map(q=>({mat:o.material[q.materialIndex],range:q})):[{mat:o.material,range:null}];
+      if(parts.every(q=>!hasTex(q.mat)||g.attributes.uv))for(const q of parts){const it={o,mat:q.mat,matRef:o.material,range:q.range,geo:g,ver:g.attributes.position.version,rel};if(R.cell)it.cell=cellOf(it,R.cell);addItem(R,it)}}
+    for(const c of o.children)walk(c)};
+  walk(root);
+  for(const b of R.list){if(b.items.length<2&&!b.comb)b.items.length=0}
+  R.list=R.list.filter(b=>b.items.length);R.list.forEach(b=>{b.items.forEach(it=>ghost(it.o));buildBatch(b)});
+  R.mats=new Map();R.list.forEach(b=>{if(b.comb)b.items.forEach(it=>{if(!R.mats.has(it.mat))R.mats.set(it.mat,matState(it.mat))})});
+  W.batchRoots.push(R);return R}
+function addItem(R,it){const k=batchKey(it);let b=R.map.get(k);
+  if(!b){const o=it.o;b={key:k,comb:it.comb,items:[],mesh:null,cast:o.castShadow,recv:o.receiveShadow,ro:o.renderOrder,mat:it.comb?null:it.mat};R.map.set(k,b);R.list.push(b)}
+  b.items.push(it);return b}
+function buildBatch(b){PERF.rebuilds=(PERF.rebuilds||0)+1;
+  let nv=0,ni=0;for(const it of b.items){const g=it.geo,c=g.attributes.position.count;nv+=c;ni+=it.range?Math.min(it.range.count,(g.index?g.index.count:c)-it.range.start):g.index?g.index.count:c}
+  if(b.mesh){b.mesh.parent&&b.mesh.parent.remove(b.mesh);b.mesh.geometry.dispose()}
+  if(!nv){b.mesh=null;return}
+  const first=b.items[0].o;const m0=b.items[0].mat;const uvOn=hasTex(m0)&&!!first.geometry.attributes.uv,colOn=b.comb||(m0.vertexColors&&!!first.geometry.attributes.color);
+  const pos=new Float32Array(nv*3),nor=new Float32Array(nv*3),uv=uvOn?new Float32Array(nv*2):null,col=colOn?new Float32Array(nv*3):null,idx=nv>65535?new Uint32Array(ni):new Uint16Array(ni);
+  let vo=0,io=0;
+  for(const it of b.items){const g=it.geo;if(!g.attributes.normal)g.computeVertexNormals();
+    const P=g.attributes.position,N=g.attributes.normal,U=g.attributes.uv,C=g.attributes.color,n=P.count,e=it.rel.elements;_pn.getNormalMatrix(it.rel);const q=_pn.elements;
+    const mc=it.mat.color,useC=colOn&&C&&it.mat.vertexColors;
+    for(let i=0;i<n;i++){const x=P.getX(i),y=P.getY(i),z=P.getZ(i),j=(vo+i)*3;
+      pos[j]=e[0]*x+e[4]*y+e[8]*z+e[12];pos[j+1]=e[1]*x+e[5]*y+e[9]*z+e[13];pos[j+2]=e[2]*x+e[6]*y+e[10]*z+e[14];
+      const a=N.getX(i),bb=N.getY(i),c=N.getZ(i);let nx=q[0]*a+q[3]*bb+q[6]*c,ny=q[1]*a+q[4]*bb+q[7]*c,nz=q[2]*a+q[5]*bb+q[8]*c;const l=Math.hypot(nx,ny,nz)||1;
+      nor[j]=nx/l;nor[j+1]=ny/l;nor[j+2]=nz/l;
+      if(uv){uv[(vo+i)*2]=U.getX(i);uv[(vo+i)*2+1]=U.getY(i)}
+      if(col){if(b.comb){col[j]=mc.r;col[j+1]=mc.g;col[j+2]=mc.b;if(useC){col[j]*=C.getX(i);col[j+1]*=C.getY(i);col[j+2]*=C.getZ(i)}}else{col[j]=C.getX(i);col[j+1]=C.getY(i);col[j+2]=C.getZ(i)}}}
+    const flip=it.rel.determinant()<0,I=g.index;
+    const t0=it.range?it.range.start:0,t1=it.range?Math.min(t0+it.range.count,I?I.count:n):(I?I.count:n);
+    if(I){for(let t=t0;t<t1;t+=3){const a=I.getX(t)+vo,bb=I.getX(t+1)+vo,c=I.getX(t+2)+vo;idx[io++]=a;if(flip){idx[io++]=c;idx[io++]=bb}else{idx[io++]=bb;idx[io++]=c}}}
+    else{for(let t=t0;t<t1;t+=3){idx[io++]=vo+t;if(flip){idx[io++]=vo+t+2;idx[io++]=vo+t+1}else{idx[io++]=vo+t+1;idx[io++]=vo+t+2}}}
+    vo+=n}
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('normal',new THREE.BufferAttribute(nor,3));
+  if(uv)geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));if(col)geo.setAttribute('color',new THREE.BufferAttribute(col,3));
+  geo.setIndex(new THREE.BufferAttribute(idx,1));geo.computeBoundingSphere();geo.computeBoundingBox();
+  if(b.comb&&!b.mat){b.mat=m0.clone();b.mat.color.setRGB(1,1,1);b.mat.vertexColors=true;b.ownMat=true}
+  const mesh=new THREE.Mesh(geo,b.mat);mesh.userData.batch=true;mesh.castShadow=b.cast;mesh.receiveShadow=b.recv;mesh.renderOrder=b.ro;mesh.matrixAutoUpdate=false;
+  b.mesh=mesh}
+function optimizeWorld(W){W.batchRoots=[];if(!PERF.merge)return;
+  /* 시대 코드가 W에 직접 들고 있는 물체(사람, 탈것, 연, 좌석 고리 등)는 움직일 가능성이 높아서 맵 덩어리에서 빼요. 클릭용 W.hits는 빼지 않아요. */
+  const skip=new Set(),seen=new Set();
+  const scan=(v,d)=>{if(!v||typeof v!=='object'||seen.has(v)||d>5)return;seen.add(v);
+    if(v.isObject3D){if(v!==W.group)skip.add(v);return}if(v.isMaterial||v.isTexture||v.isBufferGeometry||v.isVector3||v instanceof Element)return;
+    if(Array.isArray(v)){for(const x of v)scan(x,d+1);return}for(const k in v){if(k==='hits'||k==='group'||k==='batchRoots')continue;scan(v[k],d+1)}};
+  scan(W,0);
+  W.group.traverse(o=>{if(POOL.roots.has(o))skip.add(o)});
+  const movers=(W.movers||[]).map(m=>m.g);
+  const doRoot=(root,sk,cell)=>{const R=batchRoot(W,root,sk,cell);R.list.forEach(b=>{if(b.mesh)root.add(b.mesh)});R.rootObj=root};
+  doRoot(W.group,skip,CHUNK>0?CHUNK:0);
+  (W.movers||[]).forEach(m=>{const sk=new Set(m.wheels);W.group.traverse(o=>{if(POOL.roots.has(o))sk.add(o)});doRoot(m.g,sk)});
+}
+function disposeBatches(W){if(!W||!W.batchRoots)return;W.batchRoots.forEach(R=>R.list.forEach(b=>{if(b.mesh){b.mesh.geometry.dispose();b.mesh.parent&&b.mesh.parent.remove(b.mesh)}if(b.ownMat)b.mat.dispose()}));W.batchRoots=[]}
+function batchTick(){const W=world;if(!W||!W.batchRoots)return;
+  for(const R of W.batchRoots){const root=R.rootObj;if(!root)continue;_pinv.copy(root.matrixWorld).invert();const dirty=new Set();const moved=[];
+    /* 재질 성질이 바뀌었으면(밤에 창문 켜기 등) 그 재질은 정점 색으로 굽지 않고 재질을 같이 쓰는 덩어리로 옮겨요 */
+    for(const [m,st] of R.mats){if(matState(m)!==st){R.mats.delete(m);liveMats.add(m);
+      for(const b of R.list){if(!b.comb)continue;let hit=false;b.items=b.items.filter(it=>{if(it.mat===m){moved.push(it);hit=true;return false}return true});if(hit)dirty.add(b)}}}
+    for(const b of R.list){let bad=false;for(const it of b.items){const o=it.o;let drop=o.material!==it.matRef||o.geometry!==it.geo||it.geo.attributes.position.version!==it.ver||!visibleTo(o,root);
+        if(!drop){_pm.multiplyMatrices(_pinv,o.matrixWorld);const a=_pm.elements,c=it.rel.elements;for(let i=0;i<16;i++){if(Math.abs(a[i]-c[i])>1e-5){drop=true;break}}}
+        if(drop){it.drop=true;bad=true}}
+      if(bad){b.items=b.items.filter(it=>{if(!it.drop)return true;unghost(it.o);it.o.userData.dyn=true;return false});dirty.add(b)}}
+    for(const it of moved)dirty.add(addItem(R,it));
+    for(const b of dirty){buildBatch(b);if(b.mesh)root.add(b.mesh)}}
+}
+
+/* ---- 아바타 인스턴싱 ---- */
+const POOL={roots:new Set(),entries:new Map(),n:0};
+function poolEligible(o){return plainMesh(o)&&!o.userData.batch&&combinable(o.material)}
+function poolEntry(key,o){let e=POOL.entries.get(key);if(e)return e;
+  const m=o.material.clone();m.color.setRGB(1,1,1);const cap=32;
+  e={key,mat:m,geo:o.geometry,cap,n:0,idle:0,mesh:null,cast:o.castShadow,recv:o.receiveShadow};poolMesh(e,cap);POOL.entries.set(key,e);return e}
+function poolMesh(e,cap){const old=e.mesh;const im=new THREE.InstancedMesh(e.geo,e.mat,cap);im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  im.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3),3);im.instanceColor.setUsage(THREE.DynamicDrawUsage);
+  im.frustumCulled=false;im.castShadow=e.cast;im.receiveShadow=e.recv;im.userData.batch=true;im.matrixAutoUpdate=false;im.count=0;
+  if(old){scene.remove(old);old.dispose()}scene.add(im);e.mesh=im;e.cap=cap}
+function poolTick(){if(!PERF.inst)return;for(const e of POOL.entries.values())e.n=0;const sigs=new Map();
+  for(const g of POOL.roots){let top=g,vis=true;while(top.parent){if(!top.visible)vis=false;top=top.parent}
+    if(top!==scene){g.traverse(o=>{if(o.userData.pooled){unghost(o);o.userData.pooled=false}});POOL.roots.delete(g);continue}
+    const stack=[[g,vis&&g.visible]];
+    while(stack.length){const [o,v]=stack.pop();
+      if(o.isMesh){const ok=poolEligible(o);
+        if(ok&&!o.userData.pooled){ghost(o);o.userData.pooled=true}else if(!ok&&o.userData.pooled){unghost(o);o.userData.pooled=false}
+        if(ok&&v){const m=o.material;let s=sigs.get(m);if(s===undefined){s=matSig(m);sigs.set(m,s)}
+          const e=poolEntry(o.geometry.uuid+'|'+s+'|'+(o.castShadow?1:0)+(o.receiveShadow?1:0),o);
+          if(e.n>=e.cap)poolMesh(e,e.cap*2);e.mesh.setMatrixAt(e.n,o.matrixWorld);e.mesh.instanceColor.setXYZ(e.n,m.color.r,m.color.g,m.color.b);e.n++}}
+      for(const c of o.children)stack.push([c,v&&c.visible])}}
+  for(const [k,e] of POOL.entries){e.mesh.count=e.n;e.mesh.visible=e.n>0;if(e.n){e.idle=0;e.mesh.instanceMatrix.needsUpdate=true;e.mesh.instanceColor.needsUpdate=true}
+    else if(++e.idle>600){scene.remove(e.mesh);e.mesh.dispose();e.mat.dispose();POOL.entries.delete(k)}}
+}
+function unpoolAvatar(av){POOL.roots.delete(av.g);av.g.traverse(o=>{if(o.userData.pooled){unghost(o);o.userData.pooled=false}})}
+
+/* ---- 화질 자동 조절 ---- */
+/* 휴대폰: 픽셀 비율 1.5 상한, 그림자 지도 1024, 블룸 6방향, MSAA 2. 어디서든 FPS가 계속 낮으면 픽셀 비율을 단계적으로 낮추고, 그래도 낮으면 블룸을 꺼요. */
+const QUAL={pr:Math.min(window.devicePixelRatio||1,PERF.mobile?1.5:2),bloomTaps:PERF.mobile?6:12,samples:PERF.mobile?2:4,shadow:PERF.mobile?1024:2048,bloomOff:false,fixed:/[?&]fixedq=1\b/.test(location.search),acc:0,n:0,settle:0,steps:0};
+function bloomLoop(n){if(n<=0)return '';const step=(6.2832/n).toFixed(4),per=Math.max(1,n/3|0);
+  return `for(int i=0;i<${n};i++){float a=float(i)*${step};vec2 o=vec2(cos(a),sin(a))*px*(7.+float(i/${per})*6.);vec3 s=texture2D(tD,vU+o).rgb;b+=max(s-uThr,0.);}col+=b/${n}.*uBloom*2.2;`}
+function qualityTick(now){if(QUAL.fixed)return;const dt=QUAL.last?Math.min(1,(now-QUAL.last)/1000):0;QUAL.last=now;if(document.hidden){QUAL.acc=0;QUAL.n=0;return}QUAL.settle+=dt;if(QUAL.settle<6)return;QUAL.acc+=dt;QUAL.n++;
+  if(QUAL.acc<4)return;const fps=QUAL.n/QUAL.acc;QUAL.acc=0;QUAL.n=0;QUAL.fps=fps;
+  if(fps<27){if(QUAL.pr>1){QUAL.pr=Math.max(1,QUAL.pr-.25);renderer.setPixelRatio(QUAL.pr);resize();QUAL.steps++;QUAL.settle=3}
+    else if(!QUAL.bloomOff&&fxPost.mat){QUAL.bloomOff=true;fxPost.mat.fragmentShader=fxPost.mat.fragmentShader.replace(/for\(int i=0;.*?uBloom\*2\.2;/,'');fxPost.mat.needsUpdate=true;QUAL.steps++;QUAL.settle=3}}}
+function perfTick(){scene.updateMatrixWorld();batchTick();poolTick()}
+renderer.setPixelRatio(QUAL.pr);sun.shadow.mapSize.set(QUAL.shadow,QUAL.shadow);
 function env(o){
   scene.background.set(o.bg);scene.fog.color.set(o.bg);scene.fog.near=o.fog[0];scene.fog.far=o.fog[1];
   hemi.color.set(o.hemi[0]);hemi.groundColor.set(o.hemi[1]);hemi.intensity=o.hemi[2];
@@ -548,9 +699,9 @@ function makeAvatar(top,hair){
   const arm=s=>{const p=new THREE.Group();p.position.set(s*.34,.55,0);torso.add(p);mesh(cyl(.085,.08,.42,10),topMat,0,-.21,0,p);mesh(sph(.09,12,8),M.skin,0,-.44,0,p);return p};
   const leg=s=>{const p=new THREE.Group();p.position.set(s*.14,0,0);hips.add(p);mesh(cyl(.1,.095,.5,10),M.pants,0,-.25,0,p);const f=mesh(sph(.11,12,8),M.shoe,0,-.52,-.04,p);f.scale.set(1,.7,1.4);return p};
   const av={g,hips,torso,headPivot,head,topMat,hairMat,armL:arm(-1),armR:arm(1),legL:leg(-1),legR:leg(1),kind:'stand',phase:Math.random()*10,sitY:.62,cur:null,face:0,gift:null,giftKind:null};
-  g.traverse(o=>{if(o.isMesh)o.castShadow=true});av.cur=poseTarget(av,0);applyPose(av);return av;
+  g.traverse(o=>{if(o.isMesh)o.castShadow=true});av.cur=poseTarget(av,0);applyPose(av);POOL.roots.add(g);return av;
 }
-function disposeAvatar(av){scene.remove(av.g);av.topMat.dispose();av.hairMat.dispose()}
+function disposeAvatar(av){unpoolAvatar(av);scene.remove(av.g);av.topMat.dispose();av.hairMat.dispose()}
 function poseTarget(av,t){
   const p=av.phase,T={hipsY:av.sitY,legs:Math.PI/2,swing:0,torso:-.04,head:.04,aLx:.62,aRx:.62,aLz:.22,aRz:-.22,bob:0};
   switch(av.kind){
@@ -723,7 +874,7 @@ const FOCUS_LOCK='낚멍 타이머가 도는 중에는 일어날 수 없어요. 
 function loadMap(id){
   waterMats.length=0;skyDome=null;
   eraReset();
-  if(world){scene.remove(world.group);if(world.staff)world.staff.tag.remove()}
+  if(world){disposeBatches(world);scene.remove(world.group);if(world.staff)world.staff.tag.remove()}
   rnd=mulberry32(id.length*977+13);
   const g=new THREE.Group();scene.add(g);P=g;
   const W={id,group:g,seats:[],hits:[],obs:[],staff:null};MAPS[id].build(W);addInts(W);P=scene;world=W;
@@ -731,6 +882,7 @@ function loadMap(id){
   setGrid(W.bounds||[-13,-10,13,11],W.cs);buildGrid(W.obs);camera.fov=W.cam.fov||40;camera.updateProjectionMatrix();
   g.traverse(o=>{if(!o.isMesh||o.userData.noShadow)return;const mt=o.material;if(!(mt&&(mt.isMeshStandardMaterial||mt.isMeshLambertMaterial)))return;o.receiveShadow=true;
     if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere();const sc=Math.max(o.scale.x,o.scale.y,o.scale.z);o.castShadow=o.geometry.boundingSphere.radius*sc<5});
+  optimizeWorld(W);
   player.seat=null;player.target=null;player.full=[];player.idx=0;player.onArrive=null;player.kind='stand';player.sitY=.62;
   player.g.position.set(W.door[0],0,W.door[1]);store.set('goyo-time-map',id);player.g.rotation.y=0;player.face=0;myLight.intensity=0;
   hovered=null;infoTag.hidden=true;
@@ -967,7 +1119,8 @@ const hint=$('#hint');
 const picker=$('#picker'),staffSheet=$('#staffSheet'),helpSheet=$('#helpSheet');
 
 /* ================= pointer input ================= */
-const ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),floorPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0),fp=new THREE.Vector3();
+const ray=new THREE.Raycaster();ray.layers.enableAll();/* 병합된 원본(고스트, 31번 레이어)도 클릭돼야 해요 */
+const ndc=new THREE.Vector2(),floorPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0),fp=new THREE.Vector3();
 const pointers=new Map();let drag=null,pinch=null,hovered=null;
 function aim(x,y){ndc.set(x/vw*2-1,-(y/vh)*2+1);ray.setFromCamera(ndc,camera)}
 function hitAt(x,y){if(!world)return null;aim(x,y);const h=ray.intersectObjects(world.hits,false)[0];return h?h.object:null}
@@ -1298,7 +1451,7 @@ const FILM={
 const fxPost={on:store.get('goyo-time-film',true),rt:null,scene:null,cam:null,mat:null};
 function postInit(){
   const Ctor=renderer.capabilities.isWebGL2&&THREE.WebGLMultisampleRenderTarget?THREE.WebGLMultisampleRenderTarget:THREE.WebGLRenderTarget;
-  fxPost.rt=new Ctor(4,4,{format:THREE.RGBAFormat});fxPost.rt.texture.encoding=THREE.sRGBEncoding;if(fxPost.rt.samples!==undefined)fxPost.rt.samples=4;
+  fxPost.rt=new Ctor(4,4,{format:THREE.RGBAFormat});fxPost.rt.texture.encoding=THREE.sRGBEncoding;if(fxPost.rt.samples!==undefined)fxPost.rt.samples=QUAL.samples;
   fxPost.mat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:false,
     uniforms:{tD:{value:fxPost.rt.texture},uT:{value:0},uRes:{value:new THREE.Vector2(1,1)},uSat:{value:1},uSep:{value:0},uTint:{value:new THREE.Vector3(1,1,1)},uLift:{value:0},uGrain:{value:0},uVig:{value:0},uCA:{value:0},uBloom:{value:0},uThr:{value:.8}},
     vertexShader:'varying vec2 vU;void main(){vU=uv;gl_Position=vec4(position.xy,0.,1.);}',
@@ -1306,7 +1459,7 @@ function postInit(){
 float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 void main(){vec2 c=vU-.5;vec3 col;
  if(uCA>0.){col.r=texture2D(tD,vU+c*uCA*2.).r;col.g=texture2D(tD,vU).g;col.b=texture2D(tD,vU-c*uCA*2.).b;}else col=texture2D(tD,vU).rgb;
- vec3 b=vec3(0.);vec2 px=1./uRes;for(int i=0;i<12;i++){float a=float(i)*.5236;vec2 o=vec2(cos(a),sin(a))*px*(7.+float(i/4)*6.);vec3 s=texture2D(tD,vU+o).rgb;b+=max(s-uThr,0.);}col+=b/12.*uBloom*2.2;
+ vec3 b=vec3(0.);vec2 px=1./uRes;${bloomLoop(QUAL.bloomTaps)}
  float l=dot(col,vec3(.299,.587,.114));col=mix(vec3(l),col,uSat);vec3 sp=vec3(l*1.07+.03,l*.95+.01,l*.78);col=mix(col,sp,uSep);col*=uTint;col=col*(1.-uLift)+uLift*vec3(.92,.88,.82);
  col*=1.-uVig*smoothstep(.28,.85,length(c*vec2(1.1,1.)));col+=(h(vU*uRes+fract(uT)*91.)-.5)*uGrain;
  gl_FragColor=vec4(clamp(col,0.,1.),1.);}`});
@@ -1314,6 +1467,7 @@ void main(){vec2 c=vU-.5;vec3 col;
 }
 function postApply(id){const f=FILM[id]||FILM.y90,u=fxPost.mat.uniforms;u.uSat.value=f.sat;u.uSep.value=f.sep;u.uTint.value.set(...f.tint);u.uLift.value=f.lift;u.uGrain.value=f.grain;u.uVig.value=f.vig;u.uCA.value=f.ca;u.uBloom.value=f.bloom;u.uThr.value=f.thr}
 function renderFinal(t){
+  perfTick();
   if(!fxPost.on){renderer.render(scene,camera);return}
   if(!fxPost.rt)postInit();const sz=renderer.getDrawingBufferSize(new THREE.Vector2());if(fxPost.rt.width!==sz.x||fxPost.rt.height!==sz.y){fxPost.rt.setSize(sz.x,sz.y);fxPost.mat.uniforms.uRes.value.copy(sz)}
   if(fxPost.cur!==curMap){fxPost.cur=curMap;postApply(curMap||world&&world.id)}fxPost.mat.uniforms.uT.value=t;
@@ -1458,7 +1612,7 @@ const dbg=DEBUG?{el:Object.assign(document.createElement('pre'),{id:'dbg'}),n:0,
 if(dbg){dbg.el.style.cssText='position:fixed;left:8px;bottom:8px;z-index:50;margin:0;padding:6px 8px;border-radius:8px;background:rgba(0,0,0,.6);color:#9fe0b0;font:11px/1.4 ui-monospace,monospace;pointer-events:none;white-space:pre';
   document.body.appendChild(dbg.el);renderer.info.autoReset=false;window.__timeDebug=dbg}
 function debugTick(now){if(!dbg)return;const dt=dbg.last?(now-dbg.last)/1000:0;dbg.last=now;const r=renderer.info.render;dbg.calls=r.calls;dbg.tris=r.triangles;dbg.n++;dbg.acc+=dt;
-  if(dbg.acc>=.5){const m=renderer.info.memory;dbg.fps=dbg.n/dbg.acc;dbg.el.textContent='FPS '+dbg.fps.toFixed(0)+'\ncalls '+dbg.calls+'\ntris '+(dbg.tris/1000).toFixed(0)+'k\ngeo '+m.geometries+' tex '+m.textures+'\nmap '+(curMap||'-')+' grid '+GW+'x'+GH;dbg.n=0;dbg.acc=0}
+  if(dbg.acc>=.5){const m=renderer.info.memory;dbg.fps=dbg.n/dbg.acc;dbg.el.textContent='FPS '+dbg.fps.toFixed(0)+'\ncalls '+dbg.calls+'\ntris '+(dbg.tris/1000).toFixed(0)+'k\ngeo '+m.geometries+' tex '+m.textures+'\nmap '+(curMap||'-')+' grid '+GW+'x'+GH+'\nbatch '+(world&&world.batchRoots?world.batchRoots.reduce((a,R)=>a+R.list.filter(b=>b.mesh).length,0):0)+' inst '+[...POOL.entries.values()].reduce((a,e)=>a+e.n,0)+'/'+POOL.entries.size+'\npr '+QUAL.pr+(QUAL.bloomOff?' bloom off':'')+(PERF.merge?'':' nomerge');dbg.n=0;dbg.acc=0}
   renderer.info.reset()}
 function frame(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;const t=now/1000;
@@ -1475,7 +1629,7 @@ function frame(now){
   if(hovered){anchor.position.set(hovered.x,2.3,hovered.z);place(infoTag,anchor,0)}
   promptAcc+=dt;if(promptAcc>.12){promptAcc=0;promptTick()}
   uiAcc+=dt;if(uiAcc>.5){uiAcc=0;if(hovered)fillInfo(hovered);if(running)syncUI();updateCounts()}
-  renderFinal(t);debugTick(now);requestAnimationFrame(frame);
+  renderFinal(t);debugTick(now);qualityTick(now);requestAnimationFrame(frame);
 }
 addEventListener('resize',resize);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)store.set('goyo-time-stats',stats)});
