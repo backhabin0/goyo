@@ -67,7 +67,8 @@ function buildY60(W){W_cur=W;
   for(let i=0;i<3;i++)npc(W,{x:0,z:0,top:pick([0xe0b8a0,0xa0b0c8,0xe8d8a0]),hat:'bun',skirt:pick([0x4a4a6a,0x6a4a4a]),long:false,path:i%2?al.slice().reverse():al,speed:.8});
   const kidLoop=[[-1.8,6],[1.8,6],[1.8,-2],[-1.8,-2]];for(let i=0;i<3;i++){const n=npc(W,{x:0,z:0,top:pick([0xe8e0d0,0xc85a4a,0x4a6a9a]),scale:.7,path:kidLoop,speed:1.6});const hp=mesh(geo('hoop',()=>new THREE.TorusGeometry(.42,.03,6,24)),mat(0x8a8a8a,.4,.7),.5,.42,-.4,n.av.g);hp.rotation.y=Math.PI/2;n.hoop=hp}
   [[12,10.5],[13.4,10.5]].forEach(([x,z])=>npc(W,{x,z,top:pick([0xf0d0d8,0xe8e0a0]),hat:'bun',skirt:0x3a4a6a,scale:.72,kind:'cheer',face:Math.PI}));
-  mover(W,handcart(),[[2.2,34],[2.2,-16],[-2.2,-16],[-2.2,34]],.7,{off:20,stops:[[0,-16,'골목 꼭대기'],[0,34,'골목 어귀']],dwell:8,ride:{name:'리어카',seat:[0,.34,0],r:2.8,camR:7,hello:'리어카 짐칸에 살짝 올라탔어요. 골목 끝에 서면 E로 내려요'}});
+  {/* 리어카 두 대가 반 바퀴씩 떨어져 다녀요 */const hcLoop=[[2.2,34],[2.2,-16],[-2.2,-16],[-2.2,34]],hcStops=[[0,-16,'골목 꼭대기'],[0,34,'골목 어귀']],hcRide={name:'리어카',seat:[0,.34,0],r:2.8,camR:7,hello:'리어카 짐칸에 살짝 올라탔어요. 골목 끝에 서면 E로 내려요'};
+   mover(W,handcart(),hcLoop,1.2,{off:20,stops:hcStops,dwell:8,ride:hcRide});mover(W,handcart(),hcLoop,1.2,{off:20+64,stops:hcStops,dwell:8,ride:hcRide})}
   W.tvs=tvs;W.tick=(dt,t)=>{W.barber.offset.y-=dt*.4;if(Math.floor(t*10)!==W._tv){W._tv=Math.floor(t*10);drawTV(tvs[0],'static',t);drawTV(tvs[1],W._tvMode!==undefined?tvModes[W._tvMode]:(Math.floor(t/12)%2?'bars':'show'),t)}W.laundry.forEach((c,i)=>{c.rotation.x=Math.sin(t*1.3+i)*.12})};
 }
 function theater(W,x,z,ry){const g=bld(W,x,z,12,10,8,ry,{fac:{wall:'#d8ccb4',style:'tile',floors:2,cols:3},shop:true,shopCol:'#3a2a2a',roof:'parapet',sign:{text:'동네 극장',bg:'#c02020',fg:'#fff',h:.9,y:2.9}});

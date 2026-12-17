@@ -63,8 +63,8 @@ function buildGaehwa(W){
   for(let i=0;i<3;i++)npc(W,{x:0,z:0,top:pick(HANBOK_W),hat:'bun',skirt:pick(HANBOK_W),long:true,path:i%2?loopE:loopW,speed:.8+rnd()*.2});
   for(let i=0;i<3;i++)npc(W,{x:0,z:0,top:0x1a1c22,hat:'cap',pants:0x1a1c22,bag:0x6a4a2a,path:i%2?loopW:loopE,speed:1.1+rnd()*.2});
   npc(W,{x:0,z:0,top:pick(HANBOK),hat:'gat',skirt:0xe8e2d2,long:true,path:[[-26,-8],[-14,-8],[-14,-22],[-26,-22]],speed:.7});
-  mover(W,tram(0x7a3a2a),[[1.2,31],[1.2,-24]],2.2,{ping:true,wait:8,bell:true,ride:{name:'전차',seat:[0,.65,-.5],eye:[0,2.15,-.5],pov:true,look:Math.PI/2,r:5.5,bell:true,ends:['음악당 앞','정거장 앞'],hello:'전차에 탔어요. 창밖을 드래그로 둘러보고, 정거장에 서면 E로 내려요'}});
-  const rk={name:'인력거',seat:[-.05,.55,0],r:2.8,camR:7},rs=[[-3.9,-22,'정거장 앞'],[-3.9,33,'음악당 앞']];mover(W,rickshaw(),[[-5.2,33],[-5.2,-22],[-2.6,-22],[-2.6,33]],1.3,{stops:rs,dwell:6,ride:rk});mover(W,rickshaw(),[[-2.6,-22],[-2.6,33],[-5.2,33],[-5.2,-22]],1.2,{off:30,stops:rs,dwell:6,ride:rk});
+  mover(W,tram(0x7a3a2a),[[1.2,31],[1.2,-24]],2.6,{ping:true,wait:7,bell:true,ride:{name:'전차',seat:[0,.65,-.5],eye:[0,2.15,-.5],pov:true,look:Math.PI/2,r:5.5,bell:true,ends:['음악당 앞','정거장 앞'],hello:'전차에 탔어요. 창밖을 드래그로 둘러보고, 정거장에 서면 E로 내려요'}});
+  const rk={name:'인력거',seat:[-.05,.55,0],r:2.8,camR:7},rs=[[-3.9,-22,'정거장 앞'],[-3.9,33,'음악당 앞']];/* 두 대가 반 바퀴씩 떨어져 다녀서 어느 정거장이든 1분 안에 와요 */const rkLoop=[[-5.2,33],[-5.2,-22],[-2.6,-22],[-2.6,33]];mover(W,rickshaw(),rkLoop,1.6,{stops:rs,dwell:6,ride:rk});mover(W,rickshaw(),rkLoop,1.6,{off:67,stops:rs,dwell:6,ride:rk});
 }
 function station(W,x,z,ry){const g=bld(W,x,z,16,8,8,ry,{fac:{wall:'#8a4a3a',style:'brick',frame:'#e8dcc0',glass:'#3a4a58',floors:2},shop:true,roof:'slate',roofCol:0x3a4a5a,pitch:.6,sign:{text:'정거장',bg:'#1e2a22',fg:'#e8d8a8',font:SERIF,h:1,y:5.2}});
   const tw=mesh(box(3,4,3),mat(0x8a4a3a,.9),0,10,0,g);const ck=mesh(new THREE.CircleGeometry(1,28),new THREE.MeshStandardMaterial({map:clockTex}),0,10.4,1.52,g);mesh(new THREE.ConeGeometry(2.4,2.6,4),mat(0x3a4a5a,.6),0,13.3,0,g).rotation.y=Math.PI/4;return g}

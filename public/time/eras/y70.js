@@ -51,7 +51,7 @@ function buildY70(W){W_cur=W;
   for(let i=0;i<3;i++)npc(W,{x:0,z:0,top:0x1a1c22,pants:0x1a1c22,hat:'cap',bag:0x5a3a2a,path:i%2?sr:sl,speed:1.1});
   npc(W,{x:0,z:0,top:pick(HANBOK),hat:'bun',skirt:0x5a5a7a,long:true,path:sl,speed:.6});
   npc(W,{x:-24,z:8.6,top:0xf4f0e8,pants:0x3a3a40,sit:true,face:0,sitY:.62,hat:'towel'});
-  mover(W,busBox(0x3a6a9a,{bonnet:true,label:'읍내 ↔ 시내',stripe:0xf4f0e8}),[[-2.6,70],[-2.6,-14],[2.6,-14],[2.6,70]],3.2,{stops:[[-2.6,12,'시외버스 정류장'],[2.6,29,'이발소 앞']],dwell:7,ride:{name:'시골 버스',seat:[-1,.55,.5],eye:[-1,2.1,.5],pov:true,look:Math.PI/2,r:6,hello:'시골 버스에 탔어요. 창밖을 드래그로 둘러보고, 정류장에 서면 E로 내려요'}});
+  mover(W,busBox(0x3a6a9a,{bonnet:true,label:'읍내 ↔ 시내',stripe:0xf4f0e8}),[[-2.6,70],[-2.6,-14],[2.6,-14],[2.6,70]],3.8,{stops:[[-2.6,12,'시외버스 정류장'],[2.6,29,'이발소 앞']],dwell:7,ride:{name:'시골 버스',seat:[-1,.55,.5],eye:[-1,2.1,.5],pov:true,look:Math.PI/2,r:6,hello:'시골 버스에 탔어요. 창밖을 드래그로 둘러보고, 정류장에 서면 E로 내려요'}});
   mover(W,riderBike(0x2a2a2a,0xf4f0e8),[[2.6,-15],[2.6,40],[-2.6,40],[-2.6,-15]],2.2,{off:30});
   mover(W,riderBike(0x6a2a2a,0x1a1c22),[[-2.8,40],[-2.8,-15],[2.8,-15],[2.8,40]],2.6,{off:70});
   let lastPh=999;
